@@ -17,12 +17,11 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 | C# templates | ✅ compile, load and unload in game without errors; behaviour of the error path not exercised | [templates/](templates/README.md) |
 | MDK2 build and deploy on Linux | ✅ mod and PB script build, deploy into the Proton prefix and load in game (.NET SDK 9) | [kb/mod-structure.md](kb/mod-structure.md) |
 | Model pipeline (SEUT) on Linux | ❌ Wine route not tried | [kb/model-pipeline.md](kb/model-pipeline.md) |
-| CI (`.github/workflows/check.yml`) | ◐ first run failed on one shellcheck warning, fixed locally; not re-run (needs a push) | |
+| CI (`.github/workflows/check.yml`) | ✅ passes on GitHub Actions | |
 
 ## Next
 
-1. Push, so CI re-runs with the shellcheck fix.
-2. Try the Wine route for `texconv`/`xWMAEncode`, then SEUT (Route B in `kb/model-pipeline.md`).
+1. Try the Wine route for `texconv`/`xWMAEncode`, then SEUT (Route B in `kb/model-pipeline.md`).
 
 ## Not verified yet
 
