@@ -33,7 +33,13 @@ What the .blend must look like:
     on the material (default ALPHA_MASKED with an alphamask, else MESH). Materials without an Image Texture node
     on Base Color get a placeholder one in the export (MwmBuilder drops materials that have no diffuse texture);
     the .blend is never saved.
-  - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m.
+  - Mountpoints: a top-level collection named MountPoints (or SEUT's "Mountpoints (…)") holds flat meshes, each
+    a rectangle lying on one outer face of the block (a plane is enough). They are not exported; the tool prints
+    the <MountPoints> for the block definition, with the block's <Size> taken from the main model's bounding box
+    (which must be centred on the origin) and --grid. Custom properties Default, Enabled, ExclusionMask,
+    PropertiesMask, PressurizedWhenOpen, PressurizedWhenClosed, CouplingTag, AllowCouplingWithItself become the
+    attributes of the same name (kb/sbc.md#mountpoints).
+  - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m (--grid small: 0.5 m).
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
 2013 installed (setup: kb/model-pipeline/wine.md), and the
@@ -48,7 +54,8 @@ Usage:
     python3 tools/mwm_build.py art/Box.blend --out … --textures MyMod/Content/Textures/Models/ABC  # custom materials
 
 Writes: the .mwm files into --out, converted .dds files into --textures (overwriting those of the same name), and prints the BuildProgressModels for
-the block definition when there are build stages; a work folder in the system temp dir (deleted
+the block definition when there are build stages, and its Size and MountPoints when there is a MountPoints
+collection; a work folder in the system temp dir (deleted
 unless --keep or the build fails), and the downloads in tools/.cache/. Exit code 0 = .mwm written, 1 = a step
 failed, 2 = bad usage or missing setup. Environment: SE_WINE_PREFIX (default ~/.local/share/se-modding/wine),
 BLENDER (default: blender on PATH). Standard library only.
@@ -59,6 +66,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -98,7 +106,7 @@ MWMBUILDER_DIR = CACHE / "MwmBuilder-0.3.3"
 # Runs inside Blender. Arguments come as one JSON string after "--".
 BLENDER_SCRIPT = r'''
 import bpy, json, re, sys
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 a = json.loads(sys.argv[sys.argv.index("--") + 1])
 report = {"models": [], "placeholders": [], "material_info": {}, "errors": [], "warnings": []}
 err, warn = report["errors"].append, report["warnings"].append
@@ -111,8 +119,15 @@ scene = bpy.context.scene
 # collection names) each make one model; without a Main collection the whole scene is the main model.
 # Key: (build stage, LOD); 0 = none.
 ROLE = re.compile(r"^(?:(main)|lod(\d+)|bs(\d+)(?:[ _]lod(\d+))?)(?=$|[\s(])", re.I)
+MOUNT = re.compile(r"^mount ?points?(?=$|[\s(])", re.I)  # SEUT: "Mountpoints (<SubtypeId>)"
 groups, lod_cols, unnamed = {}, {}, []
+mp_cols = [c for c in scene.collection.children if MOUNT.match(c.name)]
+if len(mp_cols) > 1:
+    err(f"more than one mountpoint collection: {', '.join(c.name for c in mp_cols)}")
+mp_objs = {o for c in mp_cols for o in c.all_objects}
 for c in scene.collection.children:
+    if c in mp_cols:
+        continue
     m = ROLE.match(c.name)
     if not m:
         unnamed.append(c.name)
@@ -128,7 +143,7 @@ for c in scene.collection.children:
     if key[1]:
         lod_cols[key] = c
 if not groups:
-    groups[(0, 0)] = ("scene", list(scene.objects))
+    groups[(0, 0)] = ("scene", [o for o in scene.objects if o not in mp_objs])
 elif (0, 0) not in groups:
     err("LOD/BS collections need a Main collection for the main model")
 else:
@@ -136,7 +151,7 @@ else:
     if loose:
         warn(f"objects outside the Main/LOD/BS collections are ignored: {', '.join(loose)}")
     for n in unnamed:
-        warn(f"collection {n!r} ignored (not Main, LOD<n>, BS<n> or BS<n> LOD<m>)")
+        warn(f"collection {n!r} ignored (not Main, LOD<n>, BS<n>, BS<n> LOD<m> or MountPoints)")
 
 # Build stages and LODs must be numbered 1, 2, … without gaps; each LOD needs an increasing lod_distance (metres,
 # a custom property on its collection, as SEUT names it).
@@ -283,6 +298,21 @@ for (bs, lod), (col, objs) in sorted(groups.items()):
     models.append(dict(name=name, bs=bs, lod=lod, collection=col, visual=visual, collision=collision,
                        empties=empties, materials=materials,
                        lods=[lod_distance.get((bs, n)) for n in lods_of.get(bs, [])] if not lod else []))
+
+# Mountpoints: each mesh in the MountPoints collection is a flat rectangle on a face of the block. The side and
+# coordinates are worked out outside Blender (mountpoints() in mwm_build.py); here only world positions.
+report["mountpoints"] = []
+for o in sorted(mp_objs, key=lambda o: o.name):
+    if o.type != "MESH":
+        continue
+    mw = o.matrix_world
+    props = {k: (v if isinstance(v, (bool, int, float, str)) else str(v)) for k, v in o.items()}
+    report["mountpoints"].append({"name": o.name, "verts": [list(mw @ v.co) for v in o.data.vertices],
+                                  "props": props})
+main = next((m for m in models if m["bs"] == 0 and m["lod"] == 0), None)
+if main and main["visual"]:
+    pts = [o.matrix_world @ Vector(c) for o in main["visual"] for c in o.bound_box]
+    report["main_bounds"] = [[min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]]
 
 # Export settings from SEUT (export/seut_export_utils.py, export_to_fbxfile), except the scale: with the stock
 # exporter 0.01 gives true size (kb/model-pipeline/mwmbuilder.md). A subpart model is exported with
@@ -559,7 +589,103 @@ def build_progress_snippet(rel: list[str], name: str, stages: int) -> str:
     return "\n".join(lines)
 
 
-def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures_out: Path | None) -> list[Path]:
+GRID = {"large": 2.5, "small": 0.5}
+
+# How the game places a <MountPoint> (decompiled Sandbox.Game.dll, MyCubeBlockDefinition.TransformMountPointPosition
+# with m_mountPointTransforms and m_mountPointWallOffsets, worked out for each side; kb/sbc.md#mountpoints): in
+# block space, in cells, origin at the block's minimum corner, axes those of the model (+X right, +Y up, +Z back),
+# the point (x, y) of a side lies at origin * Size + x * ex + y * ey. Side: (origin, ex, ey, axis, at the max end).
+MP_SIDES = {
+    "Right":  ((1, 0, 1), (0, 0, -1), (0, 1, 0), 0, True),
+    "Left":   ((0, 0, 0), (0, 0, 1), (0, 1, 0), 0, False),
+    "Top":    ((0, 1, 1), (1, 0, 0), (0, 0, -1), 1, True),
+    "Bottom": ((0, 0, 0), (1, 0, 0), (0, 0, 1), 1, False),
+    "Front":  ((1, 0, 0), (-1, 0, 0), (0, 1, 0), 2, False),
+    "Back":   ((0, 0, 1), (1, 0, 0), (0, 1, 0), 2, True),
+}
+MP_ATTRS = {"default": "Default", "enabled": "Enabled", "exclusionmask": "ExclusionMask",
+            "propertiesmask": "PropertiesMask", "pressurizedwhenopen": "PressurizedWhenOpen",
+            "pressurizedwhenclosed": "PressurizedWhenClosed", "couplingtag": "CouplingTag",
+            "allowcouplingwithitself": "AllowCouplingWithItself"}
+
+
+def blender_to_model(v) -> tuple[float, float, float]:
+    """Blender world coordinates to model space as mwm_build exports it: Blender +X/+Z/-Y are the block's
+    Left/Up/Front, i.e. model -X/+Y/-Z (kb/model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts)."""
+    return (-v[0], v[2], v[1])
+
+
+def block_size(bounds: list[list[float]], grid: float) -> tuple[tuple[int, int, int], list[str]]:
+    """Block size in cells (model axes) from the main model's Blender bounding box; warnings."""
+    lo, hi = blender_to_model(bounds[0]), blender_to_model(bounds[1])
+    ext = [abs(b - a) for a, b in zip(lo, hi)]
+    centre = [(a + b) / 2 for a, b in zip(lo, hi)]
+    size = tuple(max(1, math.ceil(e / grid - 0.02)) for e in ext)
+    warns = []
+    if any(abs(c) > 0.02 * grid for c in centre):
+        warns.append(f"the main model's bounding box is centred at {tuple(round(c, 3) for c in centre)} (model "
+                     f"axes), not at the origin; Size and mountpoints assume the block's centre is the origin")
+    return size, warns
+
+
+def fmt_num(v: float) -> str:
+    s = f"{v:.3f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def mountpoints(mps: list[dict], size: tuple[int, int, int], grid: float) -> tuple[list[dict], list[str], list[str]]:
+    """Turn flat rectangles on the block's faces into <MountPoint> attributes. Returns (mountpoints, errors, warnings)."""
+    out, errs, warns = [], [], []
+    for mp in mps:
+        if not mp["verts"]:
+            errs.append(f"mountpoint {mp['name']}: mesh has no vertices")
+            continue
+        cells = [[m / grid + s / 2 for m, s in zip(blender_to_model(v), size)] for v in mp["verts"]]
+        side = None
+        for name, (origin, ex, ey, axis, at_max) in MP_SIDES.items():
+            vals = [c[axis] for c in cells]
+            plane = size[axis] if at_max else 0
+            if max(vals) - min(vals) < 0.02 and abs(sum(vals) / len(vals) - plane) < 0.05:
+                side = name
+                break
+        if side is None:
+            errs.append(f"mountpoint {mp['name']}: not a flat shape on a face of the {size[0]}x{size[1]}x{size[2]} "
+                        f"block (it must lie in the plane of one outer face, within {0.05 * grid:.3f} m)")
+            continue
+        origin, ex, ey, axis, _ = MP_SIDES[side]
+        base = [o * s for o, s in zip(origin, size)]
+        xs = [sum((c[i] - base[i]) * ex[i] for i in range(3)) for c in cells]
+        ys = [sum((c[i] - base[i]) * ey[i] for i in range(3)) for c in cells]
+        dim_x = sum(abs(e) * s for e, s in zip(ex, size))
+        dim_y = sum(abs(e) * s for e, s in zip(ey, size))
+        if min(xs) < -0.02 or min(ys) < -0.02 or max(xs) > dim_x + 0.02 or max(ys) > dim_y + 0.02:
+            warns.append(f"mountpoint {mp['name']}: reaches past the edge of the {side} face; clamped")
+        x0, x1 = max(0.0, min(xs)), min(dim_x, max(xs))
+        y0, y1 = max(0.0, min(ys)), min(dim_y, max(ys))
+        if x1 - x0 < 0.01 or y1 - y0 < 0.01:
+            errs.append(f"mountpoint {mp['name']}: has no area on the {side} face")
+            continue
+        attrs = {"Side": side, "StartX": fmt_num(x0), "StartY": fmt_num(y0), "EndX": fmt_num(x1),
+                 "EndY": fmt_num(y1)}
+        for key, value in mp["props"].items():
+            attr = MP_ATTRS.get(key.lower())
+            if attr is None:
+                continue
+            attrs[attr] = str(value).lower() if isinstance(value, bool) else str(value)
+        out.append({"name": mp["name"], "attrs": attrs})
+    return out, errs, warns
+
+
+def mountpoints_snippet(size: tuple[int, int, int], mps: list[dict]) -> str:
+    lines = [f'<Size x="{size[0]}" y="{size[1]}" z="{size[2]}" />', "<MountPoints>"]
+    for mp in mps:
+        lines.append("    <MountPoint " + " ".join(f'{k}="{v}"' for k, v in mp["attrs"].items()) + " />")
+    lines.append("</MountPoints>")
+    return "\n".join(lines)
+
+
+def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures_out: Path | None,
+          grid: float = 2.5) -> list[Path]:
     prefix = wine_prefix()
     mats = materials_dir()
     env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
@@ -599,6 +725,18 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         rep["errors"] += errs
         for n, params in custom.items():
             print(f"  custom material {n}: " + ", ".join(f"{k}={v}" for k, v in params.items()))
+    mp_list, size = [], None
+    if rep.get("mountpoints"):
+        if subpart:
+            rep["errors"].append("mountpoints belong to the block's main model, not a subpart")
+        elif not rep.get("main_bounds"):
+            rep["errors"].append("mountpoints need a main model to take the block size from")
+        else:
+            size, w = block_size(rep["main_bounds"], grid)
+            mp_list, e, w2 = mountpoints(rep["mountpoints"], size, grid)
+            rep["errors"] += e
+            for x in w + w2:
+                print(f"  warning: {x}")
     if any(m["lods"] for m in models) and models_rel(out) is None:
         rep["errors"].append(f"{out} is not under a Models/ folder; LOD references would not resolve in game")
     if rep["errors"]:
@@ -657,6 +795,8 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
     stages = sum(1 for m in models if m["bs"] and not m["lod"])
     if stages:
         print("build stages for the block definition:\n" + build_progress_snippet(rel, name, stages))
+    if mp_list:
+        print("size and mountpoints for the block definition:\n" + mountpoints_snippet(size, mp_list))
     return written
 
 
@@ -670,6 +810,8 @@ def main() -> int:
                     help="the .blend is a subpart model (exported with forward -Z, as SEUT does for subparts)")
     ap.add_argument("--textures", type=Path,
                     help="folder (inside the mod's Textures/) for .dds files converted from a custom material's images")
+    ap.add_argument("--grid", choices=GRID, default="large",
+                    help="grid size of the block, for its Size and mountpoints (default: large, 2.5 m cells)")
     ap.add_argument("--keep", action="store_true", help="keep the work folder with the FBX, XML, .hkt and logs")
     ap.add_argument("--check", action="store_true", help="only report which prerequisites are present")
     a = ap.parse_args()
@@ -702,7 +844,7 @@ def main() -> int:
         return 2
     work = Path(tempfile.mkdtemp(prefix=f"mwm_build_{name}_"))
     try:
-        written = build(a.blend.resolve(), name, a.out, work, a.subpart, a.textures)
+        written = build(a.blend.resolve(), name, a.out, work, a.subpart, a.textures, GRID[a.grid])
     except Fail as e:
         print(f"FAILED: {e}\nwork folder kept: {work}", file=sys.stderr)
         return 1

@@ -113,4 +113,41 @@ Details that bite:
 - **Blueprint item references** use the item's `<Id>` TypeId/SubtypeId; hand-item definitions are not physical items.
 - **DLC assets** in a definition need `<DLC>Name</DLC>` (more than one allowed) ([publishing.md](publishing.md#dlc-content)).
 
+## Mountpoints
+
+A block's `<MountPoints>` lists rectangles, one `<MountPoint>` each, on its outer faces; two blocks attach when a
+mountpoint on each overlaps on the shared face. What every attribute does (`Default`, `Enabled`, the
+airtightness flags, `PropertiesMask`/`ExclusionMask`, `CouplingTag`) is on
+[wiki: MountPoints](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC/MountPoints). Check them in game
+with F11 → Debug draw → Mount points ([testing.md](testing.md#in-game-diagnostics)).
+
+**Coordinates.** `StartX`/`StartY` and `EndX`/`EndY` are opposite corners in cells, from 0 up to the number of
+cells the face has in that direction. The wiki does not say which way each axis runs; the game's
+`MyCubeBlockDefinition.TransformMountPointPosition` (decompiled `Sandbox.Game.dll`, game build 26815036) gives:
+
+| Side | Block face | Face in Blender (`mwm_build.py`) | X runs toward | Y runs toward | (0, 0) is the corner |
+|---|---|---|---|---|---|
+| Front | −Z | −Y | Left | Up | bottom right |
+| Back | +Z | +Y | Right | Up | bottom left |
+| Left | −X | +X | Back | Up | bottom front |
+| Right | +X | −X | Front | Up | bottom back |
+| Top | +Y | +Z | Right | Front | left back |
+| Bottom | −Y | −Z | Right | Back | left front |
+
+Directions are the block's own (Left = −X, Front = −Z). Verified here by
+round-tripping all 9229 vanilla mountpoints through this transform and `tools/mwm_build.py`'s inverse, and in
+game: a 1×1×2 block with mountpoints on the whole Back, the front cell of Top and the lower rear quarter of Left
+showed them in F11 debug draw where its markers were, attached only there, and auto-rotated by `Default`.
+
+- **No `<MountPoints>`**: every face is fully mountable (decompiled `InitMountPoints`). An empty `<MountPoints />`
+  in a mod logs the definition warning `Obsolete default definition of mount points` and is treated the same, so
+  it cannot switch mounting off; the wiki's workaround is one disabled zero-size mountpoint.
+- The game shrinks each rectangle by 0.001 cells on every side (`SetMountPoints`), so edges that only touch do
+  not overlap.
+- **Build stages** can change mountpoints: a `<MountPointOverrides>` list inside a `<BuildProgressModels>`
+  `<Model>` replaces all mountpoints of each side it names; later stages start from the previous stage's set
+  (decompiled `InitMountPoints`; the wiki calls it unofficial).
+- `tools/mwm_build.py` writes the `<MountPoints>` (and `<Size>`) from rectangles in a `MountPoints` collection
+  ([procedures.md](procedures.md#build-a-model-on-linux)).
+
 Snippets for these files are in `templates/sbc/`.
