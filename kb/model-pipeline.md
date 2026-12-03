@@ -4,7 +4,8 @@ The standard way to make a model is Blender with the **SEUT** add-on
 ([wiki: SEUT](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities)), which drives the
 Windows tools that build `.mwm` files. **None of that pipeline is supported on Linux.** This page has the supported
 (Windows) route and an experimental Wine route. On this machine `texconv`, `xWMAEncode`, MwmBuilder and the Havok collision
-tools run under Wine; SEUT itself has not been tried, and no Wine-built model has been loaded in game.
+tools run under Wine, and a block whose model, collision and icon were built that way loads and works in game
+(verified here, game version 01_211_019). SEUT itself has not been tried.
 
 ## Why Linux is a problem
 
@@ -33,9 +34,11 @@ To use this with the framework: set SEUT's mod folder to the project's `Content/
 `Models/`, `Textures/` and `.sbc` into it. Keep the `.blend` in `art/`. Then finish the definition from vanilla
 ([procedures.md](procedures.md#add-a-block-with-a-custom-model)).
 
-## Route B: Wine on Linux (experimental, not verified)
+## Route B: Wine on Linux (experimental)
 
-Untested ideas, in order of increasing effort. Record what works in this file and move it out of "not verified".
+Ways to run the Windows tools, in order of increasing effort. What has been tried is in the sections below
+([MwmBuilder without SEUT](#mwmbuilder-without-seut), [Collision under Wine](#collision-under-wine)); SEUT itself
+has not.
 
 1. **Blender native + SEUT + Wine via binfmt.** SEUT runs its tools with `subprocess(..., shell=True)` on a path
    ending in `.exe`. If the system has Wine registered with `binfmt_misc` (check
@@ -84,6 +87,11 @@ Practical notes for any Wine attempt:
   `register` and `status`, checked 2026-12-03). Registering one needs root.
 
 ## MwmBuilder without SEUT
+
+**Result**: a 2.5 m cube built this way (stock Blender FBX with an image node, `MaterialRef` to
+`PaintedMetal_Darker`, `.hkt` from [Collision under Wine](#collision-under-wine)) loads in game as a large-grid
+block: right size, painted-metal material, collision box works (verified here, game version 01_211_019, local mod
+with a `CubeBlock` based on vanilla `LargeInteriorPillar`; no errors in either log).
 
 Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model step. All verified here (MwmBuilder
 0.3.3, Wine 11.22, Wine Mono 11.3.0, Blender 5.2 stock FBX exporter), except where marked:
@@ -149,8 +157,8 @@ installed first (`vcredist_x86.exe /install /quiet /norestart`); whether Havok n
 
 Both single-file tools run under Wine 11.22 in a fresh prefix, no extra runtimes needed (verified here: a 256×256
 RGBA PNG became a DDS with DXGI format 99 = `BC7_UNORM_SRGB` and 9 mips; a 1 s 16-bit mono WAV became a
-`RIFF`/`XWMA` file with format tag `0x161`). Each call takes about 5 s, mostly Wine start-up. Whether the game
-loads these outputs is not verified.
+`RIFF`/`XWMA` file with format tag `0x161`). Each call takes about 5 s, mostly Wine start-up. A BC7 block icon
+made this way shows in the G menu (verified here); a Wine-made `.xwm` has not been tried in game.
 
 ```sh
 export WINEPREFIX=~/.local/share/se-modding/wine WINEDEBUG=-all

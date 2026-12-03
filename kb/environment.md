@@ -15,11 +15,11 @@ Checked on game build 26815036 (Steam app 244850).
 | Vanilla definitions (read-only reference) | `<install>\Content\Data` | `<install>/Content/Data` | verified here |
 | Official tools | `<install>\Tools` | `<install>/Tools` (Windows `.exe`s) | verified here |
 | Proton prefix | n/a | `<library>/steamapps/compatdata/244850/pfx`, in the same library as the game | verified here |
-| **Data folder** (`%APPDATA%\SpaceEngineers`) | `C:\Users\<you>\AppData\Roaming\SpaceEngineers` | `<prefix>/drive_c/users/steamuser/AppData/Roaming/SpaceEngineers` | not verified: created on first launch |
-| Local mods | `<data>\Mods\<ModName>` | `<data>/Mods/<ModName>` | not verified |
-| Local PB scripts | `<data>\IngameScripts\local\<Script>` | `<data>/IngameScripts/local/<Script>` | not verified |
+| **Data folder** (`%APPDATA%\SpaceEngineers`) | `C:\Users\<you>\AppData\Roaming\SpaceEngineers` | `<prefix>/drive_c/users/steamuser/AppData/Roaming/SpaceEngineers` | verified here (created on first launch) |
+| Local mods | `<data>\Mods\<ModName>` | `<data>/Mods/<ModName>` | verified here |
+| Local PB scripts | `<data>\IngameScripts\local\<Script>` | `<data>/IngameScripts/local/<Script>` | verified here |
 | Mod/world storage | `<data>\Storage\` and `<world>\Storage\` | same, under the data folder | not verified |
-| Logs | `<data>\SpaceEngineers_<yyyyMMdd>_<time>.log` | same, under the data folder | not verified |
+| Logs | `<data>\SpaceEngineers_<yyyyMMdd>_<time>.log` | same, under the data folder | verified here |
 | Workshop downloads | `…\steamapps\workshop\content\244850\<id>` | `<library>/steamapps/workshop/content/244850/<id>` | not verified |
 | Mod SDK (Steam → Library → Tools) | `…\steamapps\common\SpaceEngineersModSDK` | `<library>/steamapps/common/SpaceEngineersModSDK` | verified here |
 
@@ -57,7 +57,7 @@ Use them for a second Steam library, a Windows machine, or a dedicated server.
 | Building and deploying C# mods and PB scripts | yes | MDK2 via `dotnet build`, .NET SDK 9 or 10 (Fedora: `sudo dnf install dotnet-sdk-10.0`) |
 | Checking a mod's content | yes | `tools/check_mod.py` (+ `xmllint` for schema validation) |
 | Decompiling the game to read its code | yes | `ilspycmd` (.NET global tool) on `Bin64/*.dll` |
-| Official tools (`texconv`, `xWMAEncode`, `MwmBuilder`, `SEIconStudio`, VRageEditor) | through Wine | `texconv` and `xWMAEncode` run under Wine (verified); the .NET tools are not verified. See [model-pipeline.md](model-pipeline.md) |
+| Official tools (`texconv`, `xWMAEncode`, `MwmBuilder`, `SEIconStudio`, VRageEditor) | through Wine | `texconv`, `xWMAEncode`, MwmBuilder (on Wine Mono) and Havok's collision tools run under Wine and their output loads in game (verified); SEIconStudio and VRageEditor not tried. See [model-pipeline.md](model-pipeline.md) |
 | SEUT (Blender add-on for models) | not supported | Its author closed Linux support as *wontfix*. See [model-pipeline.md](model-pipeline.md) |
 | Publishing | yes | from inside the game (Proton); no Linux CLI ([publishing.md](publishing.md)) |
 

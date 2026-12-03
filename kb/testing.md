@@ -51,6 +51,11 @@ The profiler build of the game ships in the Mod SDK (`Bin64_Profile`)
 
 - Path: `<data>/SpaceEngineers_<date>_<time>.log`, one per launch, deleted after 3 days
   ([environment.md](environment.md#paths)). Copy anything you need to keep.
+- The renderer writes a second log per launch, `<data>/VRageRender-DirectX11_<date>_<time>.log`, with model and
+  texture problems such as `Missing textures for part(s) … in model …` (verified here; vanilla models produce a
+  few dozen of these, so search it for your mod's paths). `tools/se_log.py` reads only the main log.
+- A local content-only mod that loaded shows the same mod-list line and `Loading cube block:
+  MyObjectBuilder_<Type>/<SubtypeId>` for each block it defines (verified here, game version 01_211_019).
 - A local MDK2 mod that loaded shows `Id = Steam:0, Filename = '<Project>', Name = '<Project>'` in the world's mod
   list, `Script loaded: <Project>_<Project>, Version=0.0.0.0` and `Registered modules from: <Project>_<Project>`
   when its C# compiled, and `Script unloaded: <Project>_<Project>` on world exit. Using a PB script from Browse
