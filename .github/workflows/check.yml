@@ -23,7 +23,7 @@ jobs:
 
       - name: Tools start
         run: |
-          for t in se_paths sbc_find check_mod se_log new_project framework_sync check_links; do
+          for t in se_paths sbc_find check_mod se_log new_project framework_sync check_links mwm_info; do
             python3 tools/$t.py --help >/dev/null
           done
 

@@ -13,10 +13,14 @@ Blender is in [model-pipeline.md](model-pipeline.md).
 - **Models** are referenced from `.sbc` (`<Model>Models\Cubes\Large\antenna.mwm</Model>`). LODs and subparts
   (`subpart_*` empties) are referenced *by the model*: LODs root-relative, subparts relative to the parent model's
   folder ([model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts)). Renaming or moving those files
-  breaks them.
+  breaks them. The game finds a LOD (and a geometry file, below) by cutting the model's absolute path at the
+  **first `models`** in it, case-insensitive and anywhere, even inside a folder name, appending the reference,
+  and else trying `Content/` (decompiled `MyLODDescriptor.GetModelAbsoluteFilePath`, game build 26815036). So a
+  local mod folder whose name contains `models` (`Mods/MyModelsPack/Models/…`) would make its LODs resolve to the
+  wrong place; not verified in game.
 - **Model textures** are stored as root-relative paths inside the `.mwm`, again mod first, then game. A texture
   found in neither renders black (verified here; the log lines are in [testing.md](testing.md#the-log)).
-  `tools/check_mod.py` checks these paths and the LOD references inside each `.mwm`.
+  `tools/check_mod.py` checks these paths and the LOD and geometry-file references inside each `.mwm`.
 - **Other textures** (icons, voxel materials, LCD textures, transparent materials) are referenced from `.sbc`.
 - **Sounds** are referenced only by `Audio` definitions; everything else uses the audio definition's subtype.
   Mod sound paths start at the mod root, but game sound paths start in `Content/Audio`, so referencing a vanilla
@@ -33,6 +37,11 @@ Blender is in [model-pipeline.md](model-pipeline.md).
   an `.xml` (material → texture links, LODs) into a binary format. It **cannot be converted back** to `.fbx`:
   keep the sources (in the copy's `art/`). Vanilla sources are in the Mod SDK.
 - `.mwm` files must sit under a folder named `Models` ([mod-structure.md](mod-structure.md)).
+- Many vanilla models (5002 of 24162 `.mwm` files, game build 26815036) are split: `<Name>.mwm` holds the
+  dummies, sections, LODs and collision, and a `GeometryDataAsset` tag names the file with the mesh,
+  `<Name>_LOD0.mwm`, which the game loads in its place (decompiled `MyModel` in `VRage.Game.dll`, `MyMeshData` and
+  `MyMwmData` in `VRage.Render11.dll`). MwmBuilder 0.3.3 writes the mesh into the model itself (verified here
+  with `tools/mwm_info.py`, which reads both kinds and follows the reference).
 - Prefer the game's tiled materials and decals over custom textures: less VRAM, consistent look.
 - Model changes to empties/dummies, collisions and animations need a **full game restart** ([testing.md](testing.md)).
 

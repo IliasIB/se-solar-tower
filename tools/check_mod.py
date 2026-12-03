@@ -5,13 +5,13 @@ Catches the mistakes the game fails on silently or with vague errors (rules from
 kb/assets.md, kb/publishing.md):
 
   errors    .sbc extension not lower-case · XML not well-formed · a list element opened twice in one file ·
-            .mwm outside a Models/ folder · no Data/ folder · thumbnail of 1 MB or more (Steam limit) ·
+            .mwm outside a Models/ folder or not readable · no Data/ folder · thumbnail of 1 MB or more (Steam limit) ·
             mdk.ini whose ignores= does not keep mdk.ini and mdk.local.ini out of the deployed mod
   warnings  duplicate definition IDs inside the mod · asset paths found in neither the mod nor the game ·
             new SubtypeIds without the mod's prefix (from MOD.md) · {LOC:key} with no key in MyTexts*.resx ·
             no thumbnail, or smaller than 512x288 (mod.io) · source files that would be published ·
             Data/Scripts inside an MDK2 project · modinfo.sbmi only in the deployed folder or out of sync ·
-            textures and LOD models a .mwm references that are in neither the mod nor the game ·
+            textures, LOD models and geometry files a .mwm references that are in neither the mod nor the game ·
             XSD schema errors (--schema)
 
 Targets: with no arguments, every MDK2 mod project in the repo (a folder with a .csproj and an mdk.ini saying
@@ -44,6 +44,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import se_paths  # noqa: E402
+import mwm_info  # noqa: E402
 from sbc_find import def_id, definitions_of, norm_type, sbc_files  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -233,24 +234,21 @@ def asset_refs(root: ET.Element):
 
 
 def mwm_refs(path: Path) -> list[str]:
-    """Texture paths and LOD models (as <path>.mwm) stored in a .mwm. They are .NET BinaryWriter strings: a length
-    byte (for strings under 128 bytes) right before the text (kb/model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts)."""
-    data = path.read_bytes()
-    refs: list[str] = []
-    for start in (b"textures\\", b"models\\"):
-        low = data.lower()
-        i = low.find(start)
-        while i != -1:
-            n = data[i - 1] if i > 0 else 0
-            text = data[i:i + n]
-            if 0 < n < 128 and len(text) == n and all(32 <= c < 127 for c in text):
-                value = text.decode("ascii")
-                if start == b"textures\\" and value.lower().endswith((".dds", ".png")):
-                    refs.append(value)
-                elif start == b"models\\" and re.search(r"_lod\d+$", value, re.I):
-                    refs.append(value + ".mwm")
-            i = low.find(start, i + 1)
-    return sorted(set(refs))
+    """Texture paths, LOD models and the geometry file (as <path>.mwm) that a .mwm references, read with
+    tools/mwm_info.py's parser (kb/assets.md#how-assets-are-referenced). Raises ValueError if it cannot be read."""
+    try:
+        info = mwm_info.parse(path.read_bytes())
+    except (OSError, IndexError, struct.error) as e:
+        raise ValueError(str(e)) from e
+    refs: set[str] = set()
+    for part in info.get("parts", []):
+        if part["material"]:
+            refs |= {v for v in part["material"]["textures"].values() if v}
+    models = [lod["model"] for lod in info.get("lods", []) if lod["model"]]
+    if info.get("geometry_asset"):
+        models.append(info["geometry_asset"])
+    refs |= {m if ".mwm" in m else m + ".mwm" for m in models}
+    return sorted(refs)
 
 
 def image_size(path: Path) -> tuple[int, int] | None:
@@ -357,7 +355,12 @@ def check_target(t: Target, report: Report, game_content: Path | None, schema: P
     for f in files:
         if f.suffix.lower() != ".mwm":
             continue
-        for value in mwm_refs(f):
+        try:
+            values = mwm_refs(f)
+        except ValueError as e:
+            report.error(f, f"cannot read the model: {e}")
+            continue
+        for value in values:
             if mod_tree.has(value) or (game_content is not None and gtree.has(value)):
                 continue
             where = "the mod" + (" or the game" if game_content is not None else " (game not found, not checked)")
