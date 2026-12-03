@@ -12,7 +12,7 @@ Blender is in [model-pipeline.md](model-pipeline.md).
   the mod. A path found in neither shows an error in the F11 debug menu.
 - **Models** are referenced from `.sbc` (`<Model>Models\Cubes\Large\antenna.mwm</Model>`). LODs and subparts
   (`subpart_*` empties) are referenced *by the model*: LODs root-relative, subparts relative to the parent model's
-  folder ([model-pipeline.md](model-pipeline.md#lods-build-stages-and-subparts)). Renaming or moving those files
+  folder ([model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts)). Renaming or moving those files
   breaks them.
 - **Model textures** are stored as root-relative paths inside the `.mwm`, again mod first, then game. A texture
   found in neither renders black (verified here; the log lines are in [testing.md](testing.md#the-log)).
@@ -54,7 +54,7 @@ here on a cargo-container block: terminal, inventory and conveyor access, full a
 - **Highlight**: a custom property `highlight` on an area dummy lists, separated by `;`, the model **sections**
   outlined when aiming at it (otherwise the box itself is outlined); `highlighttype` = `edge` gives an edge
   highlight. A section is a mesh named `<x>_section…`; MwmBuilder only makes sections under certain conditions
-  ([model-pipeline.md](model-pipeline.md#lods-build-stages-and-subparts)).
+  ([model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts)).
 - **Conveyor ports**: every dummy `detector_conveyor…` (`detector_conveyor_1`, `detector_conveyorline_1`, …) is a
   port, on blocks that have conveyor endpoints (cargo containers, production blocks, …). The dummy's **position**
   picks the port: the block cell it lies in (clamped into the block) and the face in the dominant direction from
@@ -64,7 +64,7 @@ here on a cargo-container block: terminal, inventory and conveyor access, full a
   exist).
 - Other names the game looks for (`subpart_`, `detector_upgrade`, `detector_shiptool`, `thruster_flame`,
   `muzzle_…`, `camera`, `light_`, …): SEUT's dummy presets (its asset pack's `Config/dummies.cfg`) list them
-  with short descriptions; subparts are in [model-pipeline.md](model-pipeline.md#lods-build-stages-and-subparts).
+  with short descriptions; subparts are in [model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts).
 
 ## Textures
 
@@ -87,7 +87,7 @@ Model materials use up to four textures, named by suffix:
 - Conversion tool: the game's `texconv.exe`. Commands per texture type are on the
   [Materials](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Materials) page, e.g. `_cm`:
   `texconv <in> -ft DDS -f BC7_UNORM_SRGB -sepalpha -sRGB -y -o <outdir>`. On Linux it runs under Wine
-  ([model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)).
+  ([model-pipeline/textures-audio.md](model-pipeline/textures-audio.md)).
 - Icons and LCD textures may be `.dds` or `.png`. A texture changed while the game runs can be reloaded from the
   F11 debug menu (Reload Textures) without reloading the world.
 
@@ -99,7 +99,7 @@ Model materials use up to four textures, named by suffix:
   mono**; 2D/HUD sounds may be stereo.
 - `.wav` or `.xwm`. `.xwm` is compressed but can carry dead space at the end, so loops use `.wav`.
 - Convert `.wav` ↔ `.xwm` only with the game's own `xWMAEncode.exe`; copies from other games cause problems.
-  It runs under Wine on Linux, and its output plays in game ([model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)).
+  It runs under Wine on Linux, and its output plays in game ([model-pipeline/textures-audio.md](model-pipeline/textures-audio.md)).
 - Every sound needs an `Audio` definition ([wiki](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC/Audio_Definition));
   start from `templates/sbc/Audio.sbc`.
 - A name that references a sound (a block's sound element, a Sound Block entry) is looked up as the exact

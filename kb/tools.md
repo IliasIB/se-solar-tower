@@ -52,8 +52,8 @@ Bin64/*.dll` works: an assembly that references a field or method by name carrie
 | [SEUT](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities) (Blender add-on) | Model workflow, export to `.mwm`, mountpoints, mirroring, collisions, icons, planets | **Windows** (wontfix for Linux) | used, via Windows or Wine, see [model-pipeline.md](model-pipeline.md) |
 | Havok Content Tools 2013 | Collision `.hkt` generation, called by SEUT | **Windows** | used by SEUT |
 | `MwmBuilder.exe` (`<install>/Tools/VRageEditor/Plugins/ModelBuilder/`) | `.fbx` + `.xml` + `.hkt` → `.mwm` | **Windows** | used by SEUT |
-| `texconv.exe`, `texassemble.exe` (`<install>/Tools/TexturePacking/Tools/`) | Images ↔ `.dds` (BC7 etc.) | **Windows**; runs under Wine (verified, [model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)) | optional |
-| `xWMAEncode.exe`, `AdpcmEncode.exe` (`<install>/Tools/`) | `.wav` ↔ `.xwm`; PCM ↔ ADPCM. Use only the game's copy | **Windows**; `xWMAEncode` runs under Wine (verified, [model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)) | optional (`.wav` needs no conversion) |
+| `texconv.exe`, `texassemble.exe` (`<install>/Tools/TexturePacking/Tools/`) | Images ↔ `.dds` (BC7 etc.) | **Windows**; runs under Wine (verified, [model-pipeline/textures-audio.md](model-pipeline/textures-audio.md)) | optional |
+| `xWMAEncode.exe`, `AdpcmEncode.exe` (`<install>/Tools/`) | `.wav` ↔ `.xwm`; PCM ↔ ADPCM. Use only the game's copy | **Windows**; `xWMAEncode` runs under Wine (verified, [model-pipeline/textures-audio.md](model-pipeline/textures-audio.md)) | optional (`.wav` needs no conversion) |
 | `SEIconStudio.exe` (`<install>/Tools/SEIconStudio/`) | Renders block icons, batch, supports mods | **Windows** | optional (SEUT renders icons too) |
 | VRageEditor (`ModelViewer.bat`, `AnimationController.bat`, `BehaviorTree.bat`, `VisualScripting.bat`) | View `.mwm`; edit animation controllers, bot behaviour trees, scenarios | **Windows** | optional |
 | GIMP, Audacity (2.0.6–2.4.2 per the wiki; latest "not recommended") | Image and audio editing | native | optional |

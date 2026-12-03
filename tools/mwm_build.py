@@ -36,7 +36,7 @@ What the .blend must look like:
   - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m.
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
-2013 installed (setup: kb/model-pipeline.md#route-b-wine-on-linux-experimental and #collision-under-wine), and the
+2013 installed (setup: kb/model-pipeline/wine.md), and the
 Space Engineers Mod SDK. MwmBuilder, FBXImporter.exe and SEUT's default.hko are downloaded once into tools/.cache/
 (pinned versions, SHA-256 checked).
 
@@ -189,7 +189,7 @@ def texture_images(m):
 
 patched = set()
 def ensure_diffuse(m):
-    # MwmBuilder drops materials without a diffuse texture (kb/model-pipeline.md#mwmbuilder-without-seut).
+    # MwmBuilder drops materials without a diffuse texture (kb/model-pipeline/mwmbuilder.md).
     if m.name in patched:
         return
     patched.add(m.name)
@@ -242,7 +242,7 @@ for (bs, lod), (col, objs) in sorted(groups.items()):
             elif f.lower().endswith(".mwm"):
                 err(f"{e.name}: 'file' is the model name without .mwm (the game adds it)")
     # MwmBuilder makes a section (what a dummy's highlight names) only of a node called <x>_section… that is a
-    # direct child of the FBX's first top-level node (kb/model-pipeline.md#lods-build-stages-and-subparts).
+    # direct child of the FBX's first top-level node (kb/model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts).
     # With one root object the order of top-level nodes does not matter.
     exported = visual + empties
     sections = [o for o in visual if SECTION_RE.match(o.name)]
@@ -285,7 +285,7 @@ for (bs, lod), (col, objs) in sorted(groups.items()):
                        lods=[lod_distance.get((bs, n)) for n in lods_of.get(bs, [])] if not lod else []))
 
 # Export settings from SEUT (export/seut_export_utils.py, export_to_fbxfile), except the scale: with the stock
-# exporter 0.01 gives true size (kb/model-pipeline.md#mwmbuilder-without-seut). A subpart model is exported with
+# exporter 0.01 gives true size (kb/model-pipeline/mwmbuilder.md). A subpart model is exported with
 # forward -Z, as SEUT does for subpart scenes.
 common = dict(use_selection=True, global_scale=0.01, apply_scale_options="FBX_SCALE_NONE",
               axis_forward="-Z" if a["subpart"] else "Z", axis_up="Y", mesh_smooth_type="OFF", use_subsurf=False,
@@ -336,7 +336,7 @@ def export_visual(m):
 def bake_world_into_mesh(objs):
     # The game keeps only the shapes of a .hkt and drops each rigid body's transform (MyModel loads it with
     # HkShapeLoader.LoadShapesListFromBuffer), so every offset and rotation must be in the vertices
-    # (kb/model-pipeline.md#collision-under-wine). Each object goes to the origin with its world transform baked
+    # (kb/model-pipeline/collision.md). Each object goes to the origin with its world transform baked
     # into a copy of its mesh; bake_space_transform then puts the vertices into SE axes.
     world = {o.name: o.matrix_world.copy() for o in objs}
     for o in objs:
@@ -498,8 +498,8 @@ def custom_materials(info: dict, names: set[str], lib: set[str], mats: Path, tex
                     tools = se_paths.find().get("game_tools")
                     texconv = tools / "TexturePacking/Tools/texconv.exe" if tools else None
                     if texconv is None or not texconv.is_file():
-                        raise Fail("texconv.exe not found in the game's Tools folder (kb/model-pipeline.md"
-                                   "#textures-and-audio-without-seut)")
+                        raise Fail("texconv.exe not found in the game's Tools folder (kb/model-pipeline/"
+                                   "textures-audio.md)")
                 textures_out.mkdir(parents=True, exist_ok=True)
                 print(f"  texconv: {src.name} -> {fmt}")
                 cmd = ["wine", str(texconv), "-nogpu", "-ft", "DDS", "-f", fmt, "-y", "-o", winpath(textures_out)]

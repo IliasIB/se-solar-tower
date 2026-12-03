@@ -51,7 +51,7 @@ a block with a LOD, three build stages and a subpart, a cargo block with interac
 highlight).
 
 1. Once per PC: the Wine prefix with Wine Mono and Havok Content Tools 2013
-   ([model-pipeline.md](model-pipeline.md#collision-under-wine)), a native Blender, the Mod SDK. Check with
+   ([model-pipeline/collision.md](model-pipeline/collision.md)), a native Blender, the Mod SDK. Check with
    `python3 tools/mwm_build.py --check`.
 2. In Blender (`.blend` in `art/`, 1 unit = 1 m): visual meshes with materials named after vanilla SE materials;
    collision as separate meshes with a rigid body (Physics tab: shape Box/Convex Hull/…, at most 10); they may be

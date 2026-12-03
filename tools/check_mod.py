@@ -234,7 +234,7 @@ def asset_refs(root: ET.Element):
 
 def mwm_refs(path: Path) -> list[str]:
     """Texture paths and LOD models (as <path>.mwm) stored in a .mwm. They are .NET BinaryWriter strings: a length
-    byte (for strings under 128 bytes) right before the text (kb/model-pipeline.md#lods-build-stages-and-subparts)."""
+    byte (for strings under 128 bytes) right before the text (kb/model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts)."""
     data = path.read_bytes()
     refs: list[str] = []
     for start in (b"textures\\", b"models\\"):
