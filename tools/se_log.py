@@ -33,7 +33,9 @@ NOISE = re.compile(
     r"|->\s+\w+: (True|False|\d+)\s*$"          # settings dump at startup (HudWarnings: True)
     r"|Downloading https://crashlogs\.keenswh\.com/api/banner/"  # main-menu DLC banners
     r"|Mode not found: \d+x\d+ @"                 # display modes the game probes for
-    r"|Error initializing PerformanceCounters",     # Windows counters, absent under Proton
+    r"|Error initializing PerformanceCounters"      # Windows counters, absent under Proton
+    r"|WarningSign|SuppressedWarnings =|Init (ExceptionHandler|MyHudWarnings|MyMissileLockWarningSystem)\b",
+                                                   # block names, world settings, session components
     re.I)
 
 

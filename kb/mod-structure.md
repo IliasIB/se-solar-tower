@@ -60,7 +60,7 @@ is a build output: do not edit it, and do not rely on anything existing only the
 ```
 
 How MDK2 packs a mod (MDK2 source: `Mod/Pack/*`; build and deploy verified here with ModPackager 2.2.10 on
-.NET SDK 9, by building a test project and listing the output folder; loading in game not verified yet):
+.NET SDK 9, by building a test project, listing the output folder and loading it in a world):
 
 - Output folder: `<output>/<ProjectName>`, where `output` comes from `mdk.local.ini`. The project name is
   therefore the mod's folder name, and its Workshop identity once published.
@@ -79,8 +79,8 @@ How MDK2 packs a mod (MDK2 source: `Mod/Pack/*`; build and deploy verified here 
   cannot be determined, MDK2 aborts.
 
 A PB script project (`tools/new_project.py add pbscript <Name>`) is different: MDK2 merges all `.cs` files into
-one script file (written as lower-case `script.cs` by PbPackager 2.2.10; whether the game finds it under Proton is not
-verified) and writes it to `<output>/<Name>/` in `IngameScripts/local`. See [pb-scripting.md](pb-scripting.md).
+one script file (written as lower-case `script.cs` by PbPackager 2.2.10; the game finds it under Proton, verified
+here) and writes it to `<output>/<Name>/` in `IngameScripts/local`. See [pb-scripting.md](pb-scripting.md).
 
 ## Load order and dependencies
 

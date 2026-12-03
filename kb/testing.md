@@ -51,6 +51,12 @@ The profiler build of the game ships in the Mod SDK (`Bin64_Profile`)
 
 - Path: `<data>/SpaceEngineers_<date>_<time>.log`, one per launch, deleted after 3 days
   ([environment.md](environment.md#paths)). Copy anything you need to keep.
+- A local MDK2 mod that loaded shows `Id = Steam:0, Filename = '<Project>', Name = '<Project>'` in the world's mod
+  list, `Script loaded: <Project>_<Project>, Version=0.0.0.0` and `Registered modules from: <Project>_<Project>`
+  when its C# compiled, and `Script unloaded: <Project>_<Project>` on world exit. Using a PB script from Browse
+  Scripts logs `MyGuiBlueprintScreen_Reworked - CopyToClipboard <Name>`. Verified here with a test mod on game
+  version 01_211_019 (the log's `App Version` line). That a missing `Script loaded` line means a compile failure is
+  not verified.
 - Exceptions are logged as `Exception occurred: <Type>: <Message>` followed by `at …` lines; the `at` lines often
   name the mod or its classes ([wiki: Troubleshooting](https://spaceengineers.wiki.gg/wiki/Modding/Troubleshooting)).
 - Look up the exception and the first `at` frame on
