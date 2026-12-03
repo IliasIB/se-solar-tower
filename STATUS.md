@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 (Wine-built .mwm with material and collision)
+**Last updated:** 2026-12-03 (Wine-built block loads in game)
 
 This is the framework repo's own status. A mod copy gets a fresh one from `templates/copy/STATUS.md`.
 
@@ -16,22 +16,26 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 | SBC templates | ✅ pass `check_mod.py --loose --schema` | [templates/](templates/README.md) |
 | C# templates | ✅ compile, load and unload in game without errors; behaviour of the error path not exercised | [templates/](templates/README.md) |
 | MDK2 build and deploy on Linux | ✅ mod and PB script build, deploy into the Proton prefix and load in game (.NET SDK 9) | [kb/mod-structure.md](kb/mod-structure.md) |
-| Texture/audio tools under Wine | ✅ `texconv`, `xWMAEncode` run in a fresh prefix; outputs not loaded in game | [kb/model-pipeline.md](kb/model-pipeline.md#textures-and-audio-without-seut) |
-| Model pipeline (SEUT) on Linux | 🟡 Blender (stock exporter) → FBXImporter → Havok filter → MwmBuilder all run under Wine: `.mwm` with material and collision, without SEUT; not loaded in game; SEUT itself not tried | [kb/model-pipeline.md](kb/model-pipeline.md) |
+| Texture/audio tools under Wine | ✅ `texconv` icon shows in game; `xWMAEncode` runs, its `.xwm` not tried in game | [kb/model-pipeline.md](kb/model-pipeline.md#textures-and-audio-without-seut) |
+| Model pipeline on Linux (without SEUT) | ✅ Blender → FBXImporter → Havok filter → MwmBuilder under Wine; the block loads in game with material and collision. SEUT itself not tried; no helper script yet | [kb/model-pipeline.md](kb/model-pipeline.md#mwmbuilder-without-seut) |
 | CI (`.github/workflows/check.yml`) | ✅ passes on GitHub Actions | |
 
 ## Next
 
-1. Load the Wine-built cube in game: a test mod with one block using it (and a texture and sound made under Wine).
-2. If it loads: a `tools/` helper that runs the four steps (Blender export, FBXImporter, filter manager,
-   MwmBuilder) for a `.blend`.
-3. SEUT itself on native Blender (Route B1 in `kb/model-pipeline.md`).
+1. A `tools/` helper that runs the four model steps (Blender export, FBXImporter, filter manager, MwmBuilder) for
+   a `.blend`, and a procedure in `kb/procedures.md` for the Linux route.
+2. `se_log.py`: also read the `VRageRender-DirectX11_*.log` (missing textures).
+3. A Wine-made `.xwm` sound in game.
+4. SEUT itself on native Blender (Route B1 in `kb/model-pipeline.md`).
+
+## Waiting on the user
+
+- Remove the test mod: `rm -r "$(python3 tools/se_paths.py --get mods_dir)/ZZTestCube"`
 
 ## Not verified yet
 
 - C# templates at runtime: `ModCrashedException`, `MyLog.WriteLineAndConsole` and `MarkForClose` behave as the comments say.
 - Session/game logic facts taken from THDigi's example comments (`kb/mod-scripting.md`).
 - The Wine statements in `kb/model-pipeline.md` still marked "not verified" (SEUT; whether Havok needs VC++ 2012).
-- That the game loads a `.mwm` built by MwmBuilder under Wine Mono.
-- That the game loads a `.dds`/`.xwm` made by `texconv`/`xWMAEncode` under Wine.
+- That the game plays a `.xwm` made by `xWMAEncode` under Wine.
 - `se_log.py` on a log with mod errors and stack traces.
