@@ -47,6 +47,12 @@ from sbc_find import def_id, definitions_of, norm_type, sbc_files  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA_URL = "https://storage.googleapis.com/unofficial-keen-schemas/latest/space-vanilla.xsd"
+# Schema messages that vanilla files trigger too (kb/tools.md): block <Components> entries are written
+# <Component Subtype="…" Count="…"/> by the game, which the published schema does not allow.
+SCHEMA_FALSE_POSITIVES = (
+    "Element 'Component', attribute 'Subtype': The attribute 'Subtype' is not allowed.",
+    "Element 'Component', attribute 'Count': The attribute 'Count' is not allowed.",
+)
 SCHEMA_CACHE = REPO / "tools/.cache/space-vanilla.xsd"
 ASSET_EXT = (".mwm", ".dds", ".png", ".jpg", ".wav", ".xwm")
 SOURCE_EXT = {".blend", ".blend1", ".fbx", ".hkt", ".psd", ".xcf", ".kra", ".csproj", ".sln", ".cs.bak"}
@@ -393,6 +399,8 @@ def validate_schema(files: list[Path], schema: Path, report: Report) -> None:
     by_path = {str(f): f for f in files}
     for line in proc.stderr.splitlines():
         if line.endswith(("validates", "fails to validate")):
+            continue
+        if any(fp in line for fp in SCHEMA_FALSE_POSITIVES):
             continue
         path, _, rest = line.partition(":")
         if path in by_path:

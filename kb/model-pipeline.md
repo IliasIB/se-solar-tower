@@ -159,7 +159,9 @@ wine "$T/TexturePacking/Tools/texconv.exe" -nogpu -ft DDS -f BC7_UNORM_SRGB -sep
 wine "$T/xWMAEncode.exe" in.wav out/in.xwm
 ```
 
-texconv prints `WARNING: using BC6H / BC7 CPU codec` with `-nogpu`; that is expected.
+texconv prints `WARNING: using BC6H / BC7 CPU codec` with `-nogpu`; that is expected. It names the output
+`<input>.DDS` with an **upper-case extension** (verified here); add `-l` to get lower-case file names, matching the
+`.dds` the definitions use.
 
 Native Linux alternatives, also not verified for SE: AMD Compressonator's CLI (BC7 encoding) for textures, and
 plain `.wav` (no conversion needed) for sounds ([assets.md](assets.md#sounds)).
