@@ -21,10 +21,8 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 
 ## Next
 
-1. The user removes the test deploys `ZZTestMod` and `ZZTestScript` from `<data>/Mods/` and
-   `<data>/IngameScripts/local/` (command in the last log entry).
-2. Push, so CI re-runs with the shellcheck fix.
-3. Try the Wine route for `texconv`/`xWMAEncode`, then SEUT (Route B in `kb/model-pipeline.md`).
+1. Push, so CI re-runs with the shellcheck fix.
+2. Try the Wine route for `texconv`/`xWMAEncode`, then SEUT (Route B in `kb/model-pipeline.md`).
 
 ## Not verified yet
 
