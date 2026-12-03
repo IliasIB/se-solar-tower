@@ -110,8 +110,19 @@ Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model st
   (`0xdccc3c78`). The game ignores it: `m_MaterialHash` is read in `MyMeshPartInfo.Import` (`VRage.Render.dll`)
   and used nowhere else in `Bin64` (verified here by decompiling and by `grep -la m_MaterialHash Bin64/*`;
   game build 26815036).
-- **Collision**: no Havok step was run, so the `.mwm` has no collision shape. SEUT makes one with Havok's
-  `hctStandAloneFilterManager.exe`; not tried under Wine.
+- **Collision**: no Havok step was run, so the `.mwm` has no collision shape. SEUT makes the `.hkt` in three steps
+  (SEUT source: `export/seut_ot_export.py`, `export/havok/seut_havok_hkt.py`): export the collision collection
+  (at most 10 objects, each a Blender rigid body, no unapplied modifiers, no `COMPOUND` shape) with SEUT's custom
+  FBX exporter, which writes the rigid-body shape into the FBX, as `<name>.hkt.fbx`; run
+  `FBXImporter.exe <name>.hkt.fbx <name>.hkt` (shipped in SEUT's `tools/` folder); then
+  `hctStandAloneFilterManager.exe -t -s <options>.hko -p <name>.hkt <name>.hkt` with SEUT's `default.hko` filter
+  set, accepting exit codes 0 and 1. The SEUT wiki links Havok Content Tools 2013 (x64) only as a Google Drive file,
+  not a vendor download ([wiki: SEUT, Downloads](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities)).
+  Under Wine, `FBXImporter.exe` runs in the framework's prefix with no extra runtime and writes the intermediate
+  `.hkt` (verified here on the stock-exported cube; it reports Havok build 2013.1.0-r1 and prints harmless
+  `MESA-EGL` and `Flushing denormals` warnings). Give it Wine `Z:\…` paths; the output lands in the output path's
+  folder. Whether that `.hkt` holds a collision shape without SEUT's exporter, and the filter-manager step, are not
+  verified.
 
 ## Textures and audio without SEUT
 
