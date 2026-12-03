@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 (custom materials, render log, `.mwm` reference check verified)
+**Last updated:** 2026-12-03 (Wine-made `.xwm` plays in game; Sound Block list needs a `SoundCategory`)
 
 This is the framework repo's own status. A mod copy gets a fresh one from `templates/copy/STATUS.md`.
 
@@ -16,22 +16,20 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 | SBC templates | ✅ pass `check_mod.py --loose --schema` | [templates/](templates/README.md) |
 | C# templates | ✅ compile, load and unload in game without errors; behaviour of the error path not exercised | [templates/](templates/README.md) |
 | MDK2 build and deploy on Linux | ✅ mod and PB script build, deploy into the Proton prefix and load in game (.NET SDK 9) | [kb/mod-structure.md](kb/mod-structure.md) |
-| Texture/audio tools under Wine | ✅ `texconv` icon shows in game; `xWMAEncode` runs, its `.xwm` not tried in game | [kb/model-pipeline.md](kb/model-pipeline.md#textures-and-audio-without-seut) |
+| Texture/audio tools under Wine | ✅ `texconv` icon shows in game; an `xWMAEncode` `.xwm` plays from a Sound Block | [kb/model-pipeline.md](kb/model-pipeline.md#textures-and-audio-without-seut) |
 | Model pipeline on Linux (without SEUT) | ✅ Blender → FBXImporter → Havok filter → MwmBuilder under Wine; the block loads in game with material and collision. `tools/mwm_build.py` runs all four on a `.blend`; its off-centre L-shape and rotated/parented colliders load in game with collision in place, and LODs, build stages, subparts and custom materials (texconv-converted) work. SEUT itself not tried | [kb/model-pipeline.md](kb/model-pipeline.md#mwmbuilder-without-seut) |
 | CI (`.github/workflows/check.yml`) | ✅ passes on GitHub Actions | |
 
 ## Next
 
-1. A Wine-made `.xwm` sound in game.
-2. `mwm_build.py`: dummies other than subparts (interaction areas, conveyor ports) in game.
-3. SEUT itself on native Blender (Route B1 in `kb/model-pipeline.md`).
+1. `mwm_build.py`: dummies other than subparts (interaction areas, conveyor ports) in game.
+2. SEUT itself on native Blender (Route B1 in `kb/model-pipeline.md`).
 
 ## Not verified yet
 
 - C# templates at runtime: `ModCrashedException`, `MyLog.WriteLineAndConsole` and `MarkForClose` behave as the comments say.
 - Session/game logic facts taken from THDigi's example comments (`kb/mod-scripting.md`).
 - The Wine statements in `kb/model-pipeline.md` still marked "not verified" (SEUT; whether Havok needs VC++ 2012).
-- That the game plays a `.xwm` made by `xWMAEncode` under Wine.
 - `se_log.py` on a log with mod errors and stack traces.
 - `mwm_build.py`: dummies other than subparts (interaction volumes, conveyor ports) are exported but not tried
   in game; techniques other than MESH (ALPHA_MASKED, GLASS, …) not tried.
