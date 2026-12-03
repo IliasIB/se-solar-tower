@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 (`mwm_build.py` collision fix, verified in game)
+**Last updated:** 2026-12-03 (collision fix verified in game; test mods `ZZTest*` removable by the agent)
 
 This is the framework repo's own status. A mod copy gets a fresh one from `templates/copy/STATUS.md`.
 
