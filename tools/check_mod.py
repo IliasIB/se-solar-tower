@@ -11,6 +11,7 @@ kb/assets.md, kb/publishing.md):
             new SubtypeIds without the mod's prefix (from MOD.md) · {LOC:key} with no key in MyTexts*.resx ·
             no thumbnail, or smaller than 512x288 (mod.io) · source files that would be published ·
             Data/Scripts inside an MDK2 project · modinfo.sbmi only in the deployed folder or out of sync ·
+            textures and LOD models a .mwm references that are in neither the mod nor the game ·
             XSD schema errors (--schema)
 
 Targets: with no arguments, every MDK2 mod project in the repo (a folder with a .csproj and an mdk.ini saying
@@ -231,6 +232,27 @@ def asset_refs(root: ET.Element):
                 yield elem.tag, value
 
 
+def mwm_refs(path: Path) -> list[str]:
+    """Texture paths and LOD models (as <path>.mwm) stored in a .mwm. They are .NET BinaryWriter strings: a length
+    byte (for strings under 128 bytes) right before the text (kb/model-pipeline.md#lods-build-stages-and-subparts)."""
+    data = path.read_bytes()
+    refs: list[str] = []
+    for start in (b"textures\\", b"models\\"):
+        low = data.lower()
+        i = low.find(start)
+        while i != -1:
+            n = data[i - 1] if i > 0 else 0
+            text = data[i:i + n]
+            if 0 < n < 128 and len(text) == n and all(32 <= c < 127 for c in text):
+                value = text.decode("ascii")
+                if start == b"textures\\" and value.lower().endswith((".dds", ".png")):
+                    refs.append(value)
+                elif start == b"models\\" and re.search(r"_lod\d+$", value, re.I):
+                    refs.append(value + ".mwm")
+            i = low.find(start, i + 1)
+    return sorted(set(refs))
+
+
 def image_size(path: Path) -> tuple[int, int] | None:
     data = path.read_bytes()[:65536]
     if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
@@ -329,6 +351,17 @@ def check_target(t: Target, report: Report, game_content: Path | None, schema: P
                 continue
             where = "the mod" + (" or the game" if game_content is not None else " (game not found, not checked)")
             report.warn(f, f"<{tag}> {value}: not found in {where}")
+
+    # Textures and LODs referenced from inside models: the game falls back to its own Content, and a texture found
+    # in neither renders black (verified here)
+    for f in files:
+        if f.suffix.lower() != ".mwm":
+            continue
+        for value in mwm_refs(f):
+            if mod_tree.has(value) or (game_content is not None and gtree.has(value)):
+                continue
+            where = "the mod" + (" or the game" if game_content is not None else " (game not found, not checked)")
+            report.warn(f, f"model references {value}: not found in {where}")
 
     # Localization keys
     resx_keys: set[str] = set()

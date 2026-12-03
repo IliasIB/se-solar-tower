@@ -124,6 +124,13 @@ Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model st
   (`0xdccc3c78`). The game ignores it: `m_MaterialHash` is read in `MyMeshPartInfo.Import` (`VRage.Render.dll`)
   and used nowhere else in `Bin64` (verified here by decompiling and by `grep -la m_MaterialHash Bin64/*`;
   game build 26815036).
+- **Custom materials** go in the XML as an inline `<Material Name="…">` with `<Parameter>`s: `Technique` (MESH,
+  ALPHA_MASKED, GLASS, …, the values the Mod SDK's material files use) and `ColorMetalTexture`,
+  `NormalGlossTexture`, `AddMapsTexture`, `AlphamaskTexture` as root-relative `Textures\…\x_cm.dds` paths (SEUT
+  source: `create_mat_entry`). MwmBuilder stores every parameter whose name contains `Texture` as written and does
+  not check that the file exists (decompiled `MyModelProcessor`). Verified here in game: a material with `_cm`,
+  `_ng`, `_add` images converted by texconv under Wine (BC7, full mips) showed its texture; with `_add` alpha 0
+  the block was not paintable, as the alpha's meaning in [assets.md](assets.md#textures) says.
 - **Collision** goes in as `<Name>.hkt` next to `<Name>.fbx`: MwmBuilder embeds it if it exists
   (decompiled `ProgramContext.ReadExternalFile`; verified here: the 8.7 kB `.hkt` appeared byte for byte in the
   `.mwm`). Without it the model has no collision shape. See [Collision under Wine](#collision-under-wine).

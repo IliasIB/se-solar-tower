@@ -22,9 +22,13 @@ What the .blend must look like:
     custom property file = the subpart's model name without .mwm, in the same folder as this model. Build the
     subpart from its own .blend with --subpart. A .NNN suffix on an empty's name is dropped in the export.
   - Materials: each material is named after a vanilla SE material (e.g. PaintedMetal_Darker) and becomes a
-    <MaterialRef>; names are checked against the Mod SDK's material library. Custom materials with their own
-    textures are not supported yet. Materials without an Image Texture node on Base Color get a placeholder one in
-    the export (MwmBuilder drops materials that have no diffuse texture); the .blend is never saved.
+    <MaterialRef>; names are checked against the Mod SDK's material library. Any other material is a custom
+    material, an inline <Material>: its textures are Image Texture nodes named CM, NG, ADD, ALPHAMASK (SEUT) or
+    whose image files end in _cm, _ng, _add, _alphamask. A .dds inside a Textures/ folder is used as it is; other
+    images are converted with the game's texconv (Wine) into --textures. Technique: a custom property technique
+    on the material (default ALPHA_MASKED with an alphamask, else MESH). Materials without an Image Texture node
+    on Base Color get a placeholder one in the export (MwmBuilder drops materials that have no diffuse texture);
+    the .blend is never saved.
   - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m.
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
@@ -37,8 +41,9 @@ Usage:
     python3 tools/mwm_build.py art/Box.blend --out MyMod/Content/Models/Cubes/Large
     python3 tools/mwm_build.py art/Box.blend --name ABC_LG_Box --out … --keep   # keep the work folder
     python3 tools/mwm_build.py art/Door.blend --name ABC_LG_Door_Leaf --subpart --out …
+    python3 tools/mwm_build.py art/Box.blend --out … --textures MyMod/Content/Textures/Models/ABC  # custom materials
 
-Writes: the .mwm files into --out (overwriting those of the same name), and prints the BuildProgressModels for
+Writes: the .mwm files into --out, converted .dds files into --textures (overwriting those of the same name), and prints the BuildProgressModels for
 the block definition when there are build stages; a work folder in the system temp dir (deleted
 unless --keep or the build fails), and the downloads in tools/.cache/. Exit code 0 = .mwm written, 1 = a step
 failed, 2 = bad usage or missing setup. Environment: SE_WINE_PREFIX (default ~/.local/share/se-modding/wine),
@@ -91,7 +96,7 @@ BLENDER_SCRIPT = r'''
 import bpy, json, re, sys
 from mathutils import Matrix
 a = json.loads(sys.argv[sys.argv.index("--") + 1])
-report = {"models": [], "placeholders": [], "errors": [], "warnings": []}
+report = {"models": [], "placeholders": [], "material_info": {}, "errors": [], "warnings": []}
 err, warn = report["errors"].append, report["warnings"].append
 SHAPES = {"CONVEX_HULL": "Hull", "BOX": "Box", "SPHERE": "Sphere", "CYLINDER": "Cylinder",
           "CAPSULE": "Capsule", "MESH": "Mesh", "CONE": "Hull"}  # SEUT: export/seut_custom_fbx_exporter.py
@@ -160,6 +165,23 @@ def model_name(bs, lod):
 def has_diffuse_image(mat):
     return any(l.from_node.type == "TEX_IMAGE" and l.to_socket.name == "Base Color" for l in mat.node_tree.links)
 
+TEX_SLOTS = ("cm", "ng", "add", "alphamask")
+def texture_images(m):
+    # A material's own textures: Image Texture nodes named or labelled CM, NG, ADD, ALPHAMASK (SEUT's node names),
+    # or whose image file name ends in _cm, _ng, _add, _alphamask. Read before any placeholder is added.
+    found = {}
+    for n in (m.node_tree.nodes if m.node_tree else []):
+        if n.type != "TEX_IMAGE" or n.image is None or not n.image.filepath:
+            continue
+        slot = next((k.lower() for k in (n.name, n.label) if k.lower() in TEX_SLOTS), None)
+        if slot is None:
+            stem = re.sub(r"\.[^.]*$", "", bpy.path.basename(n.image.filepath)).lower()
+            hit = re.search(r"_(cm|ng|add|alphamask)$", stem)
+            slot = hit.group(1) if hit else None
+        if slot:
+            found[slot] = bpy.path.abspath(n.image.filepath)
+    return found
+
 patched = set()
 def ensure_diffuse(m):
     # MwmBuilder drops materials without a diffuse texture (kb/model-pipeline.md#mwmbuilder-without-seut).
@@ -201,6 +223,10 @@ for (bs, lod), (col, objs) in sorted(groups.items()):
         for s in o.material_slots:
             if s.material is not None and s.material.name not in materials:
                 materials.append(s.material.name)
+                if s.material.name not in report["material_info"]:
+                    t = s.material.get("technique")
+                    report["material_info"][s.material.name] = {"textures": texture_images(s.material),
+                                                                "technique": t if isinstance(t, str) else None}
                 ensure_diffuse(s.material)
     for e in empties:
         base = re.sub(r"\.\d{3}$", "", e.name)
@@ -384,13 +410,103 @@ def run(cmd: list[str], cwd: Path, log: Path, env: dict | None = None, ok_codes=
     return p.stdout
 
 
-def write_xml(path: Path, name: str, materials: list[str], lods: list[tuple[float, str]]) -> None:
-    # Same shape as SEUT's export_xml (export/seut_export_utils.py); LOD entries as in the Mod SDK's model XMLs.
+# Texture slot -> (XML parameter, texconv format, sRGB). Formats: kb/assets.md#textures.
+TEXTURES = {
+    "cm": ("ColorMetalTexture", "BC7_UNORM_SRGB", True),
+    "ng": ("NormalGlossTexture", "BC7_UNORM", False),
+    "add": ("AddMapsTexture", "BC7_UNORM_SRGB", True),
+    "alphamask": ("AlphamaskTexture", "BC4_UNORM", False),
+}
+
+
+def known_techniques(mats: Path) -> set[str]:
+    names: set[str] = set()
+    for xml in mats.glob("*.xml"):
+        names.update(re.findall(r'<Parameter Name="Technique">([A-Z_]+)<',
+                                xml.read_text(encoding="utf-8", errors="replace")))
+    return names
+
+
+def textures_rel(path: Path) -> list[str] | None:
+    """A path from its last Textures/ part on, or None."""
+    parts = path.resolve().parts
+    idx = [i for i, p in enumerate(parts) if p.lower() == "textures"]
+    return list(parts[idx[-1]:]) if idx else None
+
+
+def custom_materials(info: dict, names: set[str], lib: set[str], mats: Path, textures_out: Path | None,
+                     work: Path, env: dict) -> tuple[dict, list[str]]:
+    """{material: {"Technique": …, "ColorMetalTexture": "Textures\\…\\x_cm.dds", …}} for every material that is
+    not in the Mod SDK library, converting non-.dds images with texconv into textures_out; and the errors."""
+    out, errors, techniques = {}, [], known_techniques(mats)
+    texconv = None
+    for name in sorted(names - lib):
+        tex = info.get(name, {}).get("textures") or {}
+        if not tex:
+            errors.append(f"{name}: not in the Mod SDK material library ({mats}) and has no texture images; name it "
+                          "after a vanilla material, or give it Image Texture nodes (CM, NG, ADD, ALPHAMASK)")
+            continue
+        technique = (info[name].get("technique") or ("ALPHA_MASKED" if "alphamask" in tex else "MESH")).upper()
+        if technique not in techniques:
+            errors.append(f"{name}: technique {technique!r} is not one the vanilla materials use "
+                          f"({', '.join(sorted(techniques))})")
+        params = {"Technique": technique}
+        for slot, src in sorted(tex.items(), key=lambda kv: list(TEXTURES).index(kv[0])):
+            key, fmt, srgb = TEXTURES[slot]
+            src = Path(src)
+            if not src.is_file():
+                errors.append(f"{name}: {slot} image {src} not found")
+                continue
+            if src.suffix.lower() == ".dds":
+                rel = textures_rel(src)
+                if rel is None:
+                    errors.append(f"{name}: {src} is a .dds outside a Textures/ folder; the game would not find it")
+                    continue
+            else:
+                if textures_out is None:
+                    errors.append(f"{name}: {src.name} needs converting to .dds; give --textures <mod>/…/Textures/…")
+                    continue
+                if texconv is None:
+                    tools = se_paths.find().get("game_tools")
+                    texconv = tools / "TexturePacking/Tools/texconv.exe" if tools else None
+                    if texconv is None or not texconv.is_file():
+                        raise Fail("texconv.exe not found in the game's Tools folder (kb/model-pipeline.md"
+                                   "#textures-and-audio-without-seut)")
+                textures_out.mkdir(parents=True, exist_ok=True)
+                print(f"  texconv: {src.name} -> {fmt}")
+                cmd = ["wine", str(texconv), "-nogpu", "-ft", "DDS", "-f", fmt, "-y", "-o", winpath(textures_out)]
+                if slot != "alphamask":
+                    cmd.insert(-2, "-sepalpha")
+                if srgb:
+                    cmd.insert(-2, "-sRGB")
+                run(cmd + [winpath(src)], work, work / f"texconv_{src.stem}.log", env)
+                dds = textures_out / f"{src.stem}.dds"
+                upper = textures_out / f"{src.stem}.DDS"  # texconv writes an upper-case extension
+                if upper.is_file():
+                    upper.replace(dds)
+                if not dds.is_file():
+                    raise Fail(f"texconv wrote no {dds.name}; output in {work / f'texconv_{src.stem}.log'}")
+                rel = textures_rel(dds)
+            params[key] = "\\".join(rel)
+        out[name] = params
+    return out, errors
+
+
+def write_xml(path: Path, name: str, materials: list[str], lods: list[tuple[float, str]],
+              custom: dict | None = None) -> None:
+    # Same shape as SEUT's export_xml (export/seut_export_utils.py): a library material is a <MaterialRef>, any
+    # other an inline <Material> with its parameters, as in the Mod SDK's material files. LOD entries as in the Mod
+    # SDK's model XMLs.
     model = ET.Element("Model", Name=name)
     for k, v in (("RescaleFactor", "1.0"), ("Centered", "false"), ("RescaleToLengthInMeters", "false")):
         ET.SubElement(model, "Parameter", Name=k).text = v
     for m in materials:
-        ET.SubElement(model, "MaterialRef", Name=m)
+        if custom and m in custom:
+            mat = ET.SubElement(model, "Material", Name=m)
+            for k, v in custom[m].items():
+                ET.SubElement(mat, "Parameter", Name=k).text = v
+        else:
+            ET.SubElement(model, "MaterialRef", Name=m)
     for distance, ref in lods:
         lod = ET.SubElement(model, "LOD", Distance=f"{distance:g}")
         ET.SubElement(lod, "Model").text = ref
@@ -415,7 +531,7 @@ def build_progress_snippet(rel: list[str], name: str, stages: int) -> str:
     return "\n".join(lines)
 
 
-def build(blend: Path, name: str, out: Path, work: Path, subpart: bool) -> list[Path]:
+def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures_out: Path | None) -> list[Path]:
     prefix = wine_prefix()
     mats = materials_dir()
     env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
@@ -449,10 +565,12 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool) -> list[
     if rep["placeholders"]:
         print(f"  placeholder diffuse image added for: {', '.join(rep['placeholders'])}")
     used = {mat for m in models for mat in m["materials"]}
-    unknown = sorted(used - known_materials(mats))
-    if unknown:
-        rep["errors"].append(f"not in the Mod SDK material library ({mats}): {', '.join(unknown)}; "
-                             "name Blender materials after vanilla SE materials")
+    if not rep["errors"]:
+        custom, errs = custom_materials(rep["material_info"], used, known_materials(mats), mats, textures_out,
+                                        work, env)
+        rep["errors"] += errs
+        for n, params in custom.items():
+            print(f"  custom material {n}: " + ", ".join(f"{k}={v}" for k, v in params.items()))
     if any(m["lods"] for m in models) and models_rel(out) is None:
         rep["errors"].append(f"{out} is not under a Models/ folder; LOD references would not resolve in game")
     if rep["errors"]:
@@ -491,7 +609,7 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool) -> list[
     print("4/4 MwmBuilder")
     for m in models:
         lods = [(d, "\\".join(rel + [f"{m['name']}_LOD{i}"])) for i, d in enumerate(m["lods"], 1)]
-        write_xml(src / f"{m['name']}.xml", m["name"], m["materials"], lods)
+        write_xml(src / f"{m['name']}.xml", m["name"], m["materials"], lods, custom)
     out_text = run(["wine", str(MWMBUILDER_DIR / "MwmBuilder.exe"), "/f", f"/s:{winpath(src)}", f"/m:{name}*.fbx",
                     f"/o:{winpath(work / 'out')}", f"/x:{winpath(mats)}"], src, work / "mwmbuilder.log", env)
     for line in out_text.splitlines():
@@ -522,6 +640,8 @@ def main() -> int:
     ap.add_argument("--name", help="model name, i.e. the .mwm file name (default: the .blend's name)")
     ap.add_argument("--subpart", action="store_true",
                     help="the .blend is a subpart model (exported with forward -Z, as SEUT does for subparts)")
+    ap.add_argument("--textures", type=Path,
+                    help="folder (inside the mod's Textures/) for .dds files converted from a custom material's images")
     ap.add_argument("--keep", action="store_true", help="keep the work folder with the FBX, XML, .hkt and logs")
     ap.add_argument("--check", action="store_true", help="only report which prerequisites are present")
     a = ap.parse_args()
@@ -542,6 +662,8 @@ def main() -> int:
     name = a.name or a.blend.stem
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
         ap.error(f"model name {name!r}: use letters, digits, _ . - only")
+    if a.textures and textures_rel(a.textures) is None:
+        ap.error(f"--textures {a.textures}: must be inside a Textures/ folder (models store paths from there on)")
     if models_rel(a.out) is None:
         print(f"warning: {a.out} is not under a Models/ folder; the game expects .mwm files there", file=sys.stderr)
 
@@ -552,7 +674,7 @@ def main() -> int:
         return 2
     work = Path(tempfile.mkdtemp(prefix=f"mwm_build_{name}_"))
     try:
-        written = build(a.blend.resolve(), name, a.out, work, a.subpart)
+        written = build(a.blend.resolve(), name, a.out, work, a.subpart, a.textures)
     except Fail as e:
         print(f"FAILED: {e}\nwork folder kept: {work}", file=sys.stderr)
         return 1

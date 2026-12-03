@@ -11,7 +11,8 @@ The agent cannot run the game. The loop is: **build and check → the user tests
    ([wiki: Creating and Uploading Mods](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Creating_And_Uploading_Mods)).
    Keep a dedicated empty creative test world for this.
 3. The agent gives a short, concrete test list (what to place, open, grind, check).
-4. Afterwards: `python3 tools/se_log.py` shows errors, warnings and mod lines from the newest game log.
+4. Afterwards: `python3 tools/se_log.py` shows errors, warnings and mod lines from the newest game log and the
+   render log of the same launch.
    `--mod <Name>` narrows to one mod; `--all` prints the whole log.
 
 **Throwaway test mods** (a one-off block to try a tool, not a project of the copy) are built in the session
@@ -59,7 +60,13 @@ The profiler build of the game ships in the Mod SDK (`Bin64_Profile`)
   ([environment.md](environment.md#paths)). Copy anything you need to keep.
 - The renderer writes a second log per launch, `<data>/VRageRender-DirectX11_<date>_<time>.log`, with model and
   texture problems such as `Missing textures for part(s) … in model …` (verified here; vanilla models produce a
-  few dozen of these, so search it for your mod's paths). `tools/se_log.py` reads only the main log.
+  few dozen of these). Its name carries the same launch time as the main log's, about a second later (verified
+  here). A model texture missing from a mod gives `Texture does not exist:`, `Could not load texture:` and
+  `Missing or invalid texture:` lines, and they name the path in the **game's** `Content/`, the last place the game
+  looked, not the mod's (verified here); the texture renders black. Other render messages (decompiled
+  `VRage.Render11.dll`): `Mesh asset … missing`, `<channel> texture '…' should be <format>`,
+  `Error while loading texture`. `tools/se_log.py` reads both logs and only counts the vanilla
+  `Missing textures for part(s)` lines.
 - A local content-only mod that loaded shows the same mod-list line and `Loading cube block:
   MyObjectBuilder_<Type>/<SubtypeId>` for each block it defines (verified here, game version 01_211_019).
 - A local MDK2 mod that loaded shows `Id = Steam:0, Filename = '<Project>', Name = '<Project>'` in the world's mod

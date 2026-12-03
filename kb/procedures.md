@@ -57,7 +57,10 @@ a block with a LOD, three build stages and a subpart).
    moved, rotated, scaled or parented freely. For LODs and build stages put each model in a top-level collection
    `Main`, `LOD1` (custom property `lod_distance`), `BS1`, `BS1 LOD1`, …; a subpart is an empty `subpart_<X>` with a
    text custom property `file` = the subpart's model name, and the subpart is built from its own `.blend` with
-   `--subpart` into the same folder (the tool's docstring has the details).
+   `--subpart` into the same folder. A material with a non-vanilla name is a custom material: give it Image Texture
+   nodes with `_cm`/`_ng`/`_add`/`_alphamask` images (sources in `art/`) and pass `--textures
+   <Project>/Content/Textures/Models/<…>`; the tool converts them with texconv (the tool's docstring has the
+   details).
 3. `python3 tools/mwm_build.py art/<X>.blend --name <SubtypeId> --out <Project>/Content/Models/<…>`. On failure
    it keeps the work folder with every step's log.
 4. Point the block's `<Model>` at the `.mwm` (and paste the `<BuildProgressModels>` the tool prints, if there are

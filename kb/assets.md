@@ -14,7 +14,9 @@ Blender is in [model-pipeline.md](model-pipeline.md).
   (`subpart_*` empties) are referenced *by the model*: LODs root-relative, subparts relative to the parent model's
   folder ([model-pipeline.md](model-pipeline.md#lods-build-stages-and-subparts)). Renaming or moving those files
   breaks them.
-- **Model textures** are stored as root-relative paths inside the `.mwm`, again mod first, then game.
+- **Model textures** are stored as root-relative paths inside the `.mwm`, again mod first, then game. A texture
+  found in neither renders black (verified here; the log lines are in [testing.md](testing.md#the-log)).
+  `tools/check_mod.py` checks these paths and the LOD references inside each `.mwm`.
 - **Other textures** (icons, voxel materials, LCD textures, transparent materials) are referenced from `.sbc`.
 - **Sounds** are referenced only by `Audio` definitions; everything else uses the audio definition's subtype.
   Mod sound paths start at the mod root, but game sound paths start in `Content/Audio`, so referencing a vanilla
