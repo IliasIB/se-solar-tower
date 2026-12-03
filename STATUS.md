@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (model-pipeline KB split; `mwm_info.py` reader)
+**Last updated:** 2026-12-04 (`mwm_build.py` mountpoints verified in game)
 
 This is the framework repo's own status. A mod copy gets a fresh one from `templates/copy/STATUS.md`.
 
@@ -17,15 +17,15 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 | C# templates | ✅ compile, load and unload in game without errors; behaviour of the error path not exercised | [templates/](templates/README.md) |
 | MDK2 build and deploy on Linux | ✅ mod and PB script build, deploy into the Proton prefix and load in game (.NET SDK 9) | [kb/mod-structure.md](kb/mod-structure.md) |
 | Texture/audio tools under Wine | ✅ `texconv` icon shows in game; an `xWMAEncode` `.xwm` plays from a Sound Block | [kb/model-pipeline/textures-audio.md](kb/model-pipeline/textures-audio.md) |
-| Model pipeline on Linux (without SEUT) | ✅ Blender → FBXImporter → Havok filter → MwmBuilder under Wine; the block loads in game with material and collision. `tools/mwm_build.py` runs all four on a `.blend`; its off-centre L-shape and rotated/parented colliders load in game with collision in place, and LODs, build stages, subparts, custom materials (texconv-converted), interaction areas, conveyor ports and highlight sections work. SEUT does not export on Linux without code changes; its features go into `mwm_build.py` instead | [kb/model-pipeline.md](kb/model-pipeline.md) |
+| Model pipeline on Linux (without SEUT) | ✅ Blender → FBXImporter → Havok filter → MwmBuilder under Wine; the block loads in game with material and collision. `tools/mwm_build.py` runs all four on a `.blend`; its off-centre L-shape and rotated/parented colliders load in game with collision in place, and LODs, build stages, subparts, custom materials (texconv-converted), interaction areas, conveyor ports, highlight sections and printed mountpoints work. SEUT does not export on Linux without code changes; its features go into `mwm_build.py` instead | [kb/model-pipeline.md](kb/model-pipeline.md) |
 | `mwm_info.py` | ✅ parses all 24 136 new-format vanilla models (triangle totals agree), `mwm_build.py` output, a corrupt file; `check_mod.py` uses it for `.mwm` references | [tools/](tools/README.md) |
 | CI (`.github/workflows/check.yml`) | ✅ passes on GitHub Actions | |
 
 ## Next
 
 1. SEUT's authoring features in `mwm_build.py` instead of patching SEUT (decided 2026-12-04, see
-   `kb/decisions.md`): mountpoints → `<MountPoints>`, then mirroring, icon render, a starter `.sbc` (`Size`,
-   `Model`, `BuildProgressModels`).
+   `kb/decisions.md`). Mountpoints done; next mirroring, icon render, a starter `.sbc` (`Model`,
+   `BuildProgressModels`, `Size`, `MountPoints` together); maybe build-stage `<MountPointOverrides>`.
 
 ## Not verified yet
 
