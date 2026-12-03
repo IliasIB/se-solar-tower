@@ -49,7 +49,7 @@ analyzer (`Mal.Mdk2.PbAnalyzers`) checks it while you type and on build.
 - Create: `python3 tools/new_project.py add pbscript <Name>` (wraps `dotnet new mdk2pbscript` and writes the Linux
   paths). Write code in `Program.cs` and more `.cs` files; text in `Instructions.readme` is put at the top of the
   script.
-- `dotnet build` merges everything into one `Script.cs` with `thumb.png` in
+- `dotnet build` merges everything into one script file (see [mod-structure.md](mod-structure.md#the-frameworks-project-layout)) with `thumb.png` in
   `<data>/IngameScripts/local/<Name>/` ([environment.md](environment.md#paths)). In game: Programmable Block →
   Edit → Browse Scripts.
 - `mdk.ini`: `minify=none|trim|stripcomments|lite|full`, `namespaces=` (allowed namespaces, for mixins),

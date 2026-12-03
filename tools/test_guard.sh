@@ -14,6 +14,8 @@ verdict() {
 block() { verdict 2 "$1"; }
 allow() { verdict 0 "$1"; }
 
+# The commands are text fed to the hook, as an agent would type them: the tilde must stay literal.
+# shellcheck disable=SC2088
 P='~/.local/share/Steam/steamapps'
 PFX="$P/compatdata/244850/pfx/drive_c/users/steamuser/AppData/Roaming/SpaceEngineers"
 

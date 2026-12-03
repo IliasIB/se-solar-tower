@@ -59,13 +59,19 @@ is a build output: do not edit it, and do not rely on anything existing only the
         └── modinfo.sbmi        copy it here after the first publish, so it lives in git
 ```
 
-How MDK2 packs a mod (MDK2 source: `Mod/Pack/*`; not verified end to end here yet, see `STATUS.md`):
+How MDK2 packs a mod (MDK2 source: `Mod/Pack/*`; build and deploy verified here with ModPackager 2.2.10 on
+.NET SDK 9, by building a test project and listing the output folder; loading in game not verified yet):
 
 - Output folder: `<output>/<ProjectName>`, where `output` comes from `mdk.local.ini`. The project name is
   therefore the mod's folder name, and its Workshop identity once published.
 - Content: every file under `Content/` goes to the same relative path in the output.
 - Code: `.cs` files are written to `Data/Scripts/<ProjectName>/`. MDK2 warns if the project itself contains a
   `Data/Scripts` folder, so never create one by hand in an MDK2 project.
+- Project-root files: MDK2 also packs `mdk.ini` and `mdk.local.ini` unless `ignores=` in `mdk.ini` lists them
+  (verified here). `mdk.local.ini` holds the PC's absolute paths and would be published with the mod.
+  `tools/new_project.py add mod` adds both to `ignores=`; `tools/check_mod.py` reports a project that lacks them.
+- `mdk.meta`: a marker file MDK2 writes into the output folder to recognise it as its own; it is meant to stay.
+- Empty folders under `Content/` are not deployed, and git does not keep them either (verified here).
 - Clean: the output folder is cleaned before each pack, except paths matching `donotclean` in `mdk.ini`
   (`metadata.mod,modinfo.sbmi` by default).
 - Branch channels: `[mdk-branch:<branch>]` sections in `mdk.ini` pack to a different folder name on that git
@@ -73,7 +79,8 @@ How MDK2 packs a mod (MDK2 source: `Mod/Pack/*`; not verified end to end here ye
   cannot be determined, MDK2 aborts.
 
 A PB script project (`tools/new_project.py add pbscript <Name>`) is different: MDK2 merges all `.cs` files into
-one `Script.cs` and writes it to `<output>/<Name>/` in `IngameScripts/local`. See [pb-scripting.md](pb-scripting.md).
+one script file (written as lower-case `script.cs` by PbPackager 2.2.10; whether the game finds it under Proton is not
+verified) and writes it to `<output>/<Name>/` in `IngameScripts/local`. See [pb-scripting.md](pb-scripting.md).
 
 ## Load order and dependencies
 

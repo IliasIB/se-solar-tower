@@ -28,7 +28,13 @@ import se_paths  # noqa: E402
 PROBLEM = re.compile(r"exception|error|warning|MOD_|failed|cannot|can't|not found|crash", re.I)
 STACK = re.compile(r"^\s+at |^\s*--- End of")
 # Known-harmless noise; extend when a line keeps showing up without meaning anything.
-NOISE = re.compile(r"Warning: Cannot find or Create the Texture|ERROR_SUCCESS", re.I)
+NOISE = re.compile(
+    r"Warning: Cannot find or Create the Texture|ERROR_SUCCESS"
+    r"|->\s+\w+: (True|False|\d+)\s*$"          # settings dump at startup (HudWarnings: True)
+    r"|Downloading https://crashlogs\.keenswh\.com/api/banner/"  # main-menu DLC banners
+    r"|Mode not found: \d+x\d+ @"                 # display modes the game probes for
+    r"|Error initializing PerformanceCounters",     # Windows counters, absent under Proton
+    re.I)
 
 
 def logs(data_dir: Path) -> list[Path]:

@@ -61,6 +61,7 @@ Use them for a second Steam library, a Windows machine, or a dedicated server.
 | SEUT (Blender add-on for models) | not supported | Its author closed Linux support as *wontfix*. See [model-pipeline.md](model-pipeline.md) |
 | Publishing | yes | from inside the game (Proton); no Linux CLI ([publishing.md](publishing.md)) |
 
-Installed on this machine (checked 2026-12-03): git, gh, Python 3.15, xmllint (libxml2 2.15), Wine 11.21 staging.
-Not installed: .NET SDK, Blender, the Mod SDK. Wine did not run inside the agent's sandbox (`wine` hung, `wineboot`
+Installed on this machine (checked 2026-12-03): git, gh, Python 3.15, xmllint (libxml2 2.15), Wine 11.21 staging,
+.NET SDK 9.0.124 with the MDK2 templates, the Mod SDK (`steamapps/common/SpaceEngineersModSDK`).
+Not installed: Blender, `ilspycmd`. Wine did not run inside the agent's sandbox (`wine` hung, `wineboot`
 not on `PATH`); try it in your own terminal.

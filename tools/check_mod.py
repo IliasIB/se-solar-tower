@@ -5,7 +5,8 @@ Catches the mistakes the game fails on silently or with vague errors (rules from
 kb/assets.md, kb/publishing.md):
 
   errors    .sbc extension not lower-case · XML not well-formed · a list element opened twice in one file ·
-            .mwm outside a Models/ folder · no Data/ folder · thumbnail of 1 MB or more (Steam limit)
+            .mwm outside a Models/ folder · no Data/ folder · thumbnail of 1 MB or more (Steam limit) ·
+            mdk.ini whose ignores= does not keep mdk.ini and mdk.local.ini out of the deployed mod
   warnings  duplicate definition IDs inside the mod · asset paths found in neither the mod nor the game ·
             new SubtypeIds without the mod's prefix (from MOD.md) · {LOC:key} with no key in MyTexts*.resx ·
             no thumbnail, or smaller than 512x288 (mod.io) · source files that would be published ·
@@ -98,6 +99,15 @@ def mdk_type(project: Path) -> str | None:
         return cp.get("mdk", "type", fallback=None)
     except configparser.Error:
         return None
+
+
+def mdk_ignores(project: Path) -> list[str]:
+    cp = configparser.ConfigParser(inline_comment_prefixes=(";",), strict=False)
+    try:
+        cp.read(project / "mdk.ini", encoding="utf-8")
+        return [g.strip() for g in cp.get("mdk", "ignores", fallback="").split(",") if g.strip()]
+    except configparser.Error:
+        return []
 
 
 def is_mod_project(path: Path) -> bool:
@@ -257,6 +267,11 @@ def check_target(t: Target, report: Report, game_content: Path | None, schema: P
     # Layout
     if not (content / "Data").is_dir() and not has_code:
         report.error(content, "no Data/ folder: every mod needs one or it fails to load (LOADED ONLY n/6 PHASES)")
+    if t.project is not None and mdk_type(t.project) == "mod":
+        missing = [g for g in ("mdk.ini", "mdk.local.ini") if g not in mdk_ignores(t.project)]
+        if missing:
+            report.error(t.project / "mdk.ini", f"ignores= lacks {', '.join(missing)}: MDK2 then packs it into the "
+                                               "deployed mod (mdk.local.ini holds this PC's paths)")
     if t.project is not None:
         for scripts in (content / "Data/Scripts", t.project / "Data/Scripts"):
             if scripts.is_dir():

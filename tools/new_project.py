@@ -121,6 +121,19 @@ def write_local_ini(project: Path, kind: str) -> Path:
     return ini
 
 
+def ignore_mdk_inis(project: Path) -> None:
+    """MDK2 packs mdk.ini and mdk.local.ini into the deployed mod unless mdk.ini's `ignores=` lists them; the local
+    one holds this machine's absolute paths and would be uploaded with the mod."""
+    ini = project / "mdk.ini"
+    text = ini.read_text(encoding="utf-8")
+    match = re.search(r"^ignores=(.*)$", text, re.M)
+    if match is None:
+        sys.exit(f"new_project: no ignores= line in {ini}; add mdk.ini,mdk.local.ini to it by hand")
+    globs = [g for g in match.group(1).split(",") if g]
+    globs += [g for g in ("mdk.ini", "mdk.local.ini") if g not in globs]
+    ini.write_text(text[:match.start()] + "ignores=" + ",".join(globs) + text[match.end():], encoding="utf-8")
+
+
 def namespace_for(name: str) -> str:
     ns = re.sub(r"[^A-Za-z0-9_.]", "", name)
     return ns if ns and not ns[0].isdigit() else "Mod" + ns
@@ -154,6 +167,7 @@ def cmd_add(args) -> int:
 
     write_local_ini(project, kind)
     if kind == "mod":
+        ignore_mdk_inis(project)
         for placeholder in MDK_PLACEHOLDERS:
             (project / placeholder).unlink(missing_ok=True)
         for folder in MOD_FOLDERS:
