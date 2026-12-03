@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A sound. Other definitions and scripts reference the SubtypeId. Mod paths start at the mod root.
      3D sounds (blocks, sound block, jukebox) must be mono; 44.1 kHz 16-bit .wav is standard; use .wav for loops.
-     Wave Type: D3 = positional, D2 = HUD/2D. Format from vanilla Audio.sbc. See kb/assets.md. -->
+     Wave Type: D3 = positional, D2 = HUD/2D. <Category> does not put it in the Sound Block list:
+     SoundCategories.sbc does. Format from vanilla Audio.sbc. See kb/assets.md. -->
 <Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Sounds>
     <Sound>

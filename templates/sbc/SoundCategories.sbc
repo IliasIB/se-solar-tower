@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Puts sounds into the Sound Block's list; the Audio definition's <Category> does not. A new SubtypeId adds a
+     category next to vanilla's (Content/Data/SoundCategories.sbc). Id = an Audio SubtypeId (or the name without
+     its Arc/Real prefix). SoundName = a localization key, or the literal text shown when no such key exists.
+     Format from vanilla SoundCategories.sbc. See kb/assets.md#sounds. -->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <SoundCategories>
+    <SoundCategory>
+      <Id>
+        <TypeId>SoundCategoryDefinition</TypeId>
+        <SubtypeId>PREFIX_SoundCategory</SubtypeId>
+      </Id>
+      <Sounds>
+        <SoundDesc Id="PREFIX_ExampleSound" SoundName="Example Sound" />
+      </Sounds>
+    </SoundCategory>
+  </SoundCategories>
+</Definitions>

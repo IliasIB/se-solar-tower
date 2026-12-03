@@ -99,7 +99,8 @@ Copy `templates/cs/Session.cs`, set the namespace and class name, keep only the 
 ## Add a sound
 
 `.wav` 44.1 kHz 16-bit **mono** for 3D sounds under `Content/Audio/`; an `Audio` definition from
-`templates/sbc/Audio.sbc`; reference the audio subtype where needed ([assets.md](assets.md#sounds)).
+`templates/sbc/Audio.sbc`; reference the audio subtype where needed ([assets.md](assets.md#sounds)). For the
+Sound Block's list, also add it to a `SoundCategory` from `templates/sbc/SoundCategories.sbc`.
 
 ## Publish or update
 

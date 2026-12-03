@@ -69,7 +69,18 @@ Model materials use up to four textures, named by suffix:
   mono**; 2D/HUD sounds may be stereo.
 - `.wav` or `.xwm`. `.xwm` is compressed but can carry dead space at the end, so loops use `.wav`.
 - Convert `.wav` ↔ `.xwm` only with the game's own `xWMAEncode.exe`; copies from other games cause problems.
+  It runs under Wine on Linux, and its output plays in game ([model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)).
 - Every sound needs an `Audio` definition ([wiki](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC/Audio_Definition));
   start from `templates/sbc/Audio.sbc`.
+- A name that references a sound (a block's sound element, a Sound Block entry) is looked up as the exact
+  Audio subtype first, then as `Arc<name>` and `Real<name>`; vanilla's `Arc…`/`Real…` pairs are how arcade and
+  realistic sound modes get different versions. If none exists, the log says `Could not find any sound for '<name>'`
+  (decompiled `Sandbox.Game.Entities.MySoundPair.Init`).
+- **The Sound Block's list comes from `SoundCategory` definitions, not from the Audio `<Category>` element.**
+  It lists every sound of every public `SoundCategory` (vanilla: `Content/Data/SoundCategories.sbc`); `Id` is the
+  name above, `SoundName` a localization key, shown as literal text when no such key exists (decompiled
+  `MySoundBlock.FillListContent` and `MySoundCategoryDefinition.Init`). A mod adds its own category with a new
+  SubtypeId; start from `templates/sbc/SoundCategories.sbc`. Verified here: an Audio definition with `<Category>Sb`
+  alone did not appear; added to a mod category, it appeared under its `SoundName` and played.
 - On Linux, `.wav` can be prepared natively (e.g. `ffmpeg -i in.flac -ac 1 -ar 44100 -sample_fmt s16 out.wav`);
   this needs no game tool.
