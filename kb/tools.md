@@ -15,8 +15,22 @@ framework. Nothing on those lists is vetted: the wiki itself warns that programs
 | .NET SDK 9 or 10 | Runs MDK2 | native (`dotnet-sdk-10.0`) | used |
 | MDK Hub | GUI to create/configure MDK2 projects | AppImage | optional (the framework uses `tools/new_project.py` instead) |
 | VS Code + C# Dev Kit, or JetBrains Rider | C# IDE with IntelliSense and the MDK2 analyzers | native | optional |
-| [ilspycmd](https://github.com/icsharpcode/ILSpy) / ILSpy, dnSpy | Decompile the game's `Bin64/*.dll` to learn how something works (the game code is not obfuscated) ([wiki: Exploring game code](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Programming/Exploring_the_game_code)) | ilspycmd native; dnSpy Windows | optional, not verified |
+| [ilspycmd](https://github.com/icsharpcode/ILSpy) / ILSpy, dnSpy | Decompile the game's `Bin64/*.dll` to learn how something works (the game code is not obfuscated) ([wiki: Exploring game code](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Programming/Exploring_the_game_code)) | ilspycmd native (see below); dnSpy Windows | optional, verified |
 | [ModAPI docs (official)](https://keensoftwarehouse.github.io/SpaceEngineersModAPI/api/index.html), [ModAPI docs (community)](https://malforge.github.io/spaceengineers/modapi/) | API reference. Official one is incomplete; neither lists the whitelisted .NET types | web | used |
+
+**ilspycmd on .NET SDK 9** (verified here, SDK 9.0.124, Fedora): the latest ilspycmd (11.x) refuses to install
+(`Format version is higher than supported … Update your SDK`). Version 9.1 installs but targets .NET 8, so it needs
+roll-forward to the 9.0 runtime:
+
+```sh
+dotnet tool install -g ilspycmd --version 9.1.0.7988
+export DOTNET_ROLL_FORWARD=Major
+~/.dotnet/tools/ilspycmd -p -o <outdir> <assembly.dll>           # whole assembly as a project
+~/.dotnet/tools/ilspycmd -t <Namespace.Type> <assembly.dll>      # one type to stdout
+```
+
+Decompiling `VRage.Game.dll` takes a few minutes. To find which assembly uses a member, `grep -la <name>
+Bin64/*.dll` works: an assembly that references a field or method by name carries that name in its metadata.
 
 ## SBC and content
 
@@ -37,8 +51,8 @@ framework. Nothing on those lists is vetted: the wiki itself warns that programs
 | [SEUT](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities) (Blender add-on) | Model workflow, export to `.mwm`, mountpoints, mirroring, collisions, icons, planets | **Windows** (wontfix for Linux) | used, via Windows or Wine, see [model-pipeline.md](model-pipeline.md) |
 | Havok Content Tools 2013 | Collision `.hkt` generation, called by SEUT | **Windows** | used by SEUT |
 | `MwmBuilder.exe` (`<install>/Tools/VRageEditor/Plugins/ModelBuilder/`) | `.fbx` + `.xml` + `.hkt` → `.mwm` | **Windows** | used by SEUT |
-| `texconv.exe`, `texassemble.exe` (`<install>/Tools/TexturePacking/Tools/`) | Images ↔ `.dds` (BC7 etc.) | **Windows**; Wine not verified | optional |
-| `xWMAEncode.exe`, `AdpcmEncode.exe` (`<install>/Tools/`) | `.wav` ↔ `.xwm`; PCM ↔ ADPCM. Use only the game's copy | **Windows**; Wine not verified | optional (`.wav` needs no conversion) |
+| `texconv.exe`, `texassemble.exe` (`<install>/Tools/TexturePacking/Tools/`) | Images ↔ `.dds` (BC7 etc.) | **Windows**; runs under Wine (verified, [model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)) | optional |
+| `xWMAEncode.exe`, `AdpcmEncode.exe` (`<install>/Tools/`) | `.wav` ↔ `.xwm`; PCM ↔ ADPCM. Use only the game's copy | **Windows**; `xWMAEncode` runs under Wine (verified, [model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)) | optional (`.wav` needs no conversion) |
 | `SEIconStudio.exe` (`<install>/Tools/SEIconStudio/`) | Renders block icons, batch, supports mods | **Windows** | optional (SEUT renders icons too) |
 | VRageEditor (`ModelViewer.bat`, `AnimationController.bat`, `BehaviorTree.bat`, `VisualScripting.bat`) | View `.mwm`; edit animation controllers, bot behaviour trees, scenarios | **Windows** | optional |
 | GIMP, Audacity (2.0.6–2.4.2 per the wiki; latest "not recommended") | Image and audio editing | native | optional |

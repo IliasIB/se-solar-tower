@@ -10,18 +10,18 @@ Checked on game build 26815036 (Steam app 244850).
 
 | What | Windows (wiki) | Linux (this machine) | State |
 |---|---|---|---|
-| Game install | `…\steamapps\common\SpaceEngineers` | `~/.local/share/Steam/steamapps/common/SpaceEngineers` | verified here |
+| Game install | `…\steamapps\common\SpaceEngineers` | `<library>/steamapps/common/SpaceEngineers`, where `<library>` is `~/.local/share/Steam` or any extra Steam library (here a second drive) | verified here |
 | Game binaries (MDK2 `binarypath`) | `<install>\Bin64` | `<install>/Bin64` | verified here |
 | Vanilla definitions (read-only reference) | `<install>\Content\Data` | `<install>/Content/Data` | verified here |
 | Official tools | `<install>\Tools` | `<install>/Tools` (Windows `.exe`s) | verified here |
-| Proton prefix | n/a | `~/.local/share/Steam/steamapps/compatdata/244850/pfx` | verified here |
+| Proton prefix | n/a | `<library>/steamapps/compatdata/244850/pfx`, in the same library as the game | verified here |
 | **Data folder** (`%APPDATA%\SpaceEngineers`) | `C:\Users\<you>\AppData\Roaming\SpaceEngineers` | `<prefix>/drive_c/users/steamuser/AppData/Roaming/SpaceEngineers` | not verified: created on first launch |
 | Local mods | `<data>\Mods\<ModName>` | `<data>/Mods/<ModName>` | not verified |
 | Local PB scripts | `<data>\IngameScripts\local\<Script>` | `<data>/IngameScripts/local/<Script>` | not verified |
 | Mod/world storage | `<data>\Storage\` and `<world>\Storage\` | same, under the data folder | not verified |
 | Logs | `<data>\SpaceEngineers_<yyyyMMdd>_<time>.log` | same, under the data folder | not verified |
-| Workshop downloads | `…\steamapps\workshop\content\244850\<id>` | `~/.local/share/Steam/steamapps/workshop/content/244850/<id>` | not verified |
-| Mod SDK (Steam → Library → Tools) | `…\steamapps\common\SpaceEngineersModSDK` | not installed | — |
+| Workshop downloads | `…\steamapps\workshop\content\244850\<id>` | `<library>/steamapps/workshop/content/244850/<id>` | not verified |
+| Mod SDK (Steam → Library → Tools) | `…\steamapps\common\SpaceEngineersModSDK` | `<library>/steamapps/common/SpaceEngineersModSDK` | verified here |
 
 Facts behind the table:
 
@@ -57,11 +57,11 @@ Use them for a second Steam library, a Windows machine, or a dedicated server.
 | Building and deploying C# mods and PB scripts | yes | MDK2 via `dotnet build`, .NET SDK 9 or 10 (Fedora: `sudo dnf install dotnet-sdk-10.0`) |
 | Checking a mod's content | yes | `tools/check_mod.py` (+ `xmllint` for schema validation) |
 | Decompiling the game to read its code | yes | `ilspycmd` (.NET global tool) on `Bin64/*.dll` |
-| Official tools (`texconv`, `xWMAEncode`, `MwmBuilder`, `SEIconStudio`, VRageEditor) | not natively | Windows `.exe`s; Wine is the only option, not verified. See [model-pipeline.md](model-pipeline.md) |
+| Official tools (`texconv`, `xWMAEncode`, `MwmBuilder`, `SEIconStudio`, VRageEditor) | through Wine | `texconv` and `xWMAEncode` run under Wine (verified); the .NET tools are not verified. See [model-pipeline.md](model-pipeline.md) |
 | SEUT (Blender add-on for models) | not supported | Its author closed Linux support as *wontfix*. See [model-pipeline.md](model-pipeline.md) |
 | Publishing | yes | from inside the game (Proton); no Linux CLI ([publishing.md](publishing.md)) |
 
-Installed on this machine (checked 2026-12-03): git, gh, Python 3.15, xmllint (libxml2 2.15), Wine 11.21 staging,
-.NET SDK 9.0.124 with the MDK2 templates, the Mod SDK (`steamapps/common/SpaceEngineersModSDK`).
-Not installed: Blender, `ilspycmd`. Wine did not run inside the agent's sandbox (`wine` hung, `wineboot`
-not on `PATH`); try it in your own terminal.
+Installed on this machine (checked 2026-12-03): git, gh, Python 3.15, xmllint (libxml2 2.15), Wine 11.22 staging
+(runs from the agent's shell), winetricks, protontricks, .NET SDK 9.0.124 with the MDK2 templates, the Mod SDK,
+Blender 5.2 as a flatpak (`org.blender.Blender`). `ilspycmd` 9.1 ([tools.md](tools.md#building-and-code)), Wine Mono 11.3.0 in the
+framework's Wine prefix. Not installed: native Blender.

@@ -52,7 +52,7 @@ Model materials use up to four textures, named by suffix:
 - BC7 is not readable by many programs, Blender included. SEUT converts game textures for Blender.
 - Conversion tool: the game's `texconv.exe`. Commands per texture type are on the
   [Materials](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Materials) page, e.g. `_cm`:
-  `texconv <in> -ft DDS -f BC7_UNORM_SRGB -sepalpha -sRGB -y -o <outdir>`. On Linux this needs Wine, not verified
+  `texconv <in> -ft DDS -f BC7_UNORM_SRGB -sepalpha -sRGB -y -o <outdir>`. On Linux it runs under Wine
   ([model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)).
 - Icons and LCD textures may be `.dds` or `.png`. A texture changed while the game runs can be reloaded from the
   F11 debug menu (Reload Textures) without reloading the world.

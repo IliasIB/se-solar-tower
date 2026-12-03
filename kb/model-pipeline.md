@@ -3,7 +3,8 @@
 The standard way to make a model is Blender with the **SEUT** add-on
 ([wiki: SEUT](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities)), which drives the
 Windows tools that build `.mwm` files. **None of that pipeline is supported on Linux.** This page has the supported
-(Windows) route and an experimental Wine route. **Nothing on this page has been verified on this machine.**
+(Windows) route and an experimental Wine route. On this machine `texconv`, `xWMAEncode` and MwmBuilder run under Wine;
+the SEUT pipeline itself and Havok collision have not been tried, and no Wine-built model has been loaded in game.
 
 ## Why Linux is a problem
 
@@ -49,21 +50,84 @@ Untested ideas, in order of increasing effort. Record what works in this file an
 Practical notes for any Wine attempt:
 
 - Use a dedicated prefix, not `~/.wine` and not the game's Proton prefix:
-  `export WINEPREFIX=~/.local/share/se-modding/wine`.
-- Initialise it once with Mono/Gecko prompts suppressed: `WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -i`. Several
-  tools are .NET Framework programs (MwmBuilder, SEIconStudio); they may need `winetricks dotnet48`.
-- In the agent's sandbox, `wine` hung and `wineboot` was not on `PATH` (checked 2026-12-03). Run these in your own
-  terminal.
+  `export WINEPREFIX=~/.local/share/se-modding/wine`. Wine creates the prefix folder but not its parent: run
+  `mkdir -p ~/.local/share/se-modding` first, or Wine stops with `chdir to … : No such file or directory`
+  (verified here, Wine 11.22 staging).
+- Initialise it once with Mono/Gecko prompts suppressed: `WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -i`
+  (verified here; it prints harmless `MESA-EGL` warnings). `WINEDEBUG=-all` silences Wine's own debug output.
+- .NET Framework programs need a .NET runtime in the prefix. MwmBuilder targets .NET Framework 4.6.1 (read from
+  its `.exe`); SEIconStudio is .NET too. The cheap option is Wine Mono: Wine 11.22 expects
+  `wine-mono-11.3.0-x86.msi` (the version string is in `appwiz.cpl`), from
+  `https://dl.winehq.org/wine/wine-mono/11.3.0/`, installed with `wine msiexec /i wine-mono-11.3.0-x86.msi /qn`
+  (verified here; it lands in `drive_c/windows/mono/`). The heavy option is `winetricks dotnet48`.
+- MwmBuilder 0.3.3 **runs on Wine Mono and writes meshes with materials** (verified here with a one-material
+  cube; see [MwmBuilder without SEUT](#mwmbuilder-without-seut)). `winetricks dotnet48` is not needed for it.
+- SEUT downloads MwmBuilder from the `cstahlhut/MWMBuilder` GitHub releases (SEUT source:
+  `utils/seut_repositories.py`); the repo redirects to `stolliemods/MWMBuilder`, latest release `v0.3.3`
+  (`StollieMWMBuilder_0.3.3.zip`, checked 2026-12-03). It calls it as
+  `MwmBuilder.exe /f /s:<dir> /m:<SubtypeId>*.fbx /o:<out> /x:<materials>` (SEUT source:
+  `export/seut_mwmbuilder.py`). The zip ships AssimpNet with native `runtimes/` for win, linux and osx.
+- Route B1 needs Blender's `subprocess` to reach host Wine. A **flatpak Blender cannot**: the flatpak sandbox has
+  no `wine` and no `binfmt_misc` passthrough. Use Blender from the distribution (Fedora: `sudo dnf install
+  blender`) or the blender.org tarball for this route.
+  Headless export from a flatpak Blender does work:
+  `flatpak run --filesystem=<dir> org.blender.Blender -b --factory-startup --python <dir>/script.py -- <args>`.
+  The flatpak has a private `/tmp` and its own working folder, so give absolute paths and share the folder with
+  `--filesystem` (verified here, Blender 5.2: the stock `bpy.ops.export_scene.fbx` wrote a binary FBX).
+- MwmBuilder's `/x:` materials library for vanilla materials is the Mod SDK's
+  `OriginalContent/Materials` folder (`Materials.xml` and the per-category files); a model's XML names a vanilla
+  material with `<MaterialRef Name="…"/>` (SEUT source: `export/seut_export_utils.py`, `export_xml`).
+- No `binfmt_misc` handler for Wine is registered by default on Fedora (`/proc/sys/fs/binfmt_misc/` held only
+  `register` and `status`, checked 2026-12-03). Registering one needs root.
+
+## MwmBuilder without SEUT
+
+Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model step. All verified here (MwmBuilder
+0.3.3, Wine 11.22, Wine Mono 11.3.0, Blender 5.2 stock FBX exporter), except where marked:
+
+- **Input**: `<Name>.fbx` plus `<Name>.xml` next to it. The XML is a `<Model Name="…">` with `Parameter`s
+  (`RescaleFactor` 1.0, `Centered` false, `RescaleToLengthInMeters` false) and one `<MaterialRef Name="…"/>` or
+  inline `<Material>` per material (SEUT source: `export_xml`). MwmBuilder reads it: an unknown `MaterialRef` logs
+  `Referenced material: … was not found in material libraries`, and an inline copy of a vanilla material logs
+  `… is already defined in the processor`.
+- **Paths**: the source path must contain a `Models\` folder, or the build fails with
+  `Couldn't find 'models\' in path provided` (SEUT exports into the mod's `Models/`). The `/o:` folder must exist
+  (`Cannot find output path`). The `.mwm` is written **next to the source FBX**, not into `/o:`. Give paths as
+  Wine `Z:\…` paths.
+- **Scale**: Blender's stock exporter with `global_scale=0.01` and `apply_scale_options='FBX_SCALE_NONE'` gives a
+  true-size model (a 2.5 m cube had a ±1.25 bounding box); SEUT's `0.1` gives 10× too big with the stock exporter.
+  SEUT's axis settings are `axis_forward='Z'`, `axis_up='Y'` (SEUT source: `export_to_fbxfile`).
+- **Materials need a diffuse texture in the FBX.** MwmBuilder attaches a material to a mesh part only if the FBX
+  material has a diffuse texture; otherwise it skips the material silently and the part has none (decompiled
+  MwmBuilder 0.3.3: `MyMeshPartSolver.SetMaterial` and `MyModelProcessor.ConvertMaterial` return early when
+  `GetMaterialTextureCount(TextureType.Diffuse) == 0`). In Blender that means an Image Texture node linked to the
+  Base Color input; the image file need not exist, the textures come from the material library (SEUT's materials
+  have such a node). Verified here: without the node the part's material flag was `0`; with it, `1`, followed by
+  `PaintedMetal_Darker` and its `ColorMetalTexture` etc. from the Mod SDK library.
+- **Material hash**: each mesh part in a `.mwm` starts with a hash of the material name, its indices, then a byte
+  that is `1` when a material description follows (name, textures, technique). Vanilla files carry the 32-bit .NET
+  Framework `string.GetHashCode()` (`PaintedMetal_Darker` → `0xa402dcd2`); under Wine Mono the hash differs
+  (`0xdccc3c78`). The game ignores it: `m_MaterialHash` is read in `MyMeshPartInfo.Import` (`VRage.Render.dll`)
+  and used nowhere else in `Bin64` (verified here by decompiling and by `grep -la m_MaterialHash Bin64/*`;
+  game build 26815036).
+- **Collision**: no Havok step was run, so the `.mwm` has no collision shape. SEUT makes one with Havok's
+  `hctStandAloneFilterManager.exe`; not tried under Wine.
 
 ## Textures and audio without SEUT
 
-Single-file conversions are a smaller Wine target than the whole pipeline (not verified):
+Both single-file tools run under Wine 11.22 in a fresh prefix, no extra runtimes needed (verified here: a 256×256
+RGBA PNG became a DDS with DXGI format 99 = `BC7_UNORM_SRGB` and 9 mips; a 1 s 16-bit mono WAV became a
+`RIFF`/`XWMA` file with format tag `0x161`). Each call takes about 5 s, mostly Wine start-up. Whether the game
+loads these outputs is not verified.
 
 ```sh
-SE=~/.local/share/Steam/steamapps/common/SpaceEngineers
-wine "$SE/Tools/TexturePacking/Tools/texconv.exe" -nogpu -ft DDS -f BC7_UNORM_SRGB -sepalpha -sRGB -y -o out/ in_cm.png
-wine "$SE/Tools/xWMAEncode.exe" in.wav out.xwm
+export WINEPREFIX=~/.local/share/se-modding/wine WINEDEBUG=-all
+T="$(python3 tools/se_paths.py --get game_tools)"
+wine "$T/TexturePacking/Tools/texconv.exe" -nogpu -ft DDS -f BC7_UNORM_SRGB -sepalpha -sRGB -y -o out in_cm.png
+wine "$T/xWMAEncode.exe" in.wav out/in.xwm
 ```
+
+texconv prints `WARNING: using BC6H / BC7 CPU codec` with `-nogpu`; that is expected.
 
 Native Linux alternatives, also not verified for SE: AMD Compressonator's CLI (BC7 encoding) for textures, and
 plain `.wav` (no conversion needed) for sounds ([assets.md](assets.md#sounds)).
