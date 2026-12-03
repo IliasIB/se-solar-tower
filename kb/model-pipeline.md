@@ -36,6 +36,9 @@ To use this with the framework: set SEUT's mod folder to the project's `Content/
 
 ## Route B: Wine on Linux (experimental)
 
+`tools/mwm_build.py` runs the four steps below on a `.blend`
+([procedures.md](procedures.md#build-a-model-on-linux)).
+
 Ways to run the Windows tools, in order of increasing effort. What has been tried is in the sections below
 ([MwmBuilder without SEUT](#mwmbuilder-without-seut), [Collision under Wine](#collision-under-wine)); SEUT itself
 has not.

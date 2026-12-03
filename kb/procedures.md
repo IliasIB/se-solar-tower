@@ -33,7 +33,8 @@ in-game check) is what breaks later. Each step links the KB file that explains i
 
 ## Add a block with a custom model
 
-1. Model in Blender + SEUT ([model-pipeline.md](model-pipeline.md)); `.blend` in `art/`. SubtypeId as above.
+1. Model in Blender + SEUT ([model-pipeline.md](model-pipeline.md)), or on Linux with `tools/mwm_build.py`
+   ([Build a model on Linux](#build-a-model-on-linux)); `.blend` in `art/`. SubtypeId as above.
 2. Export into the project's `Content/` (`Models/…`, icon under `Textures/`, starter `Data/CubeBlocks/<SubtypeId>.sbc`).
 3. Complete the starter definition from the closest vanilla one: components, `CriticalComponent`,
    `BuildTimeSeconds`, `DisassembleRatio`, `PCU`. New armor shapes are plain `CubeBlock`s without the armor
@@ -41,6 +42,21 @@ in-game check) is what breaks later. Each step links the KB file that explains i
 4. Steps 4–8 of the previous checklist.
 5. In game, also: mountpoints (F11 → Mount points), mirroring, build stages, collisions (F11 → Physics
    primitives), LODs via Model Quality. Model changes need a full game restart ([testing.md](testing.md)).
+
+## Build a model on Linux
+
+The Wine route of [model-pipeline.md](model-pipeline.md#route-b-wine-on-linux-experimental), wrapped in
+`tools/mwm_build.py` (verified here on a 2.5 m cube: the `.mwm` has the material, its textures and the `.hkt`; not yet loaded in game).
+
+1. Once per PC: the Wine prefix with Wine Mono and Havok Content Tools 2013
+   ([model-pipeline.md](model-pipeline.md#collision-under-wine)), a native Blender, the Mod SDK. Check with
+   `python3 tools/mwm_build.py --check`.
+2. In Blender (`.blend` in `art/`, 1 unit = 1 m): visual meshes with materials named after vanilla SE materials;
+   collision as separate meshes with a rigid body (Physics tab: shape Box/Convex Hull/…, at most 10).
+3. `python3 tools/mwm_build.py art/<X>.blend --name <SubtypeId> --out <Project>/Content/Models/<…>`. On failure
+   it keeps the work folder with every step's log.
+4. Point the block's `<Model>` at the `.mwm` and finish the definition: steps 3–5 of
+   [Add a block with a custom model](#add-a-block-with-a-custom-model).
 
 ## Rebalance a vanilla definition
 
