@@ -5,7 +5,7 @@ The standard way to make a model is Blender with the **SEUT** add-on
 Windows tools that build `.mwm` files. **None of that pipeline is supported on Linux.** This page has the supported
 (Windows) route and an experimental Wine route. On this machine `texconv`, `xWMAEncode`, MwmBuilder and the Havok collision
 tools run under Wine, and a block whose model, collision and icon were built that way loads and works in game
-(verified here, game version 01_211_019), as do LODs, build stages and subparts. SEUT itself has not been tried.
+(verified here, game version 01_211_019), as do LODs, build stages and subparts. SEUT itself does not export on Linux without changes to its code ([Route B](#route-b-wine-on-linux-experimental)).
 
 ## Why Linux is a problem
 
@@ -41,13 +41,23 @@ To use this with the framework: set SEUT's mod folder to the project's `Content/
 
 Ways to run the Windows tools, in order of increasing effort. What has been tried is in
 [MwmBuilder without SEUT](model-pipeline/mwmbuilder.md) and [Collision under Wine](model-pipeline/collision.md);
-SEUT itself has not.
+SEUT itself does not export on Linux as it is (B1).
 
-1. **Blender native + SEUT + Wine via binfmt.** SEUT runs its tools with `subprocess(..., shell=True)` on a path
-   ending in `.exe`. If the system has Wine registered with `binfmt_misc` (check
-   `ls /proc/sys/fs/binfmt_misc/ | grep -i wine`), Linux can execute `.exe` files directly through Wine. SEUT
-   also builds Windows-style paths and calls `explorer`, so expect breakage. Unknown whether Havok's filter manager
-   or FBXImporter work under Wine.
+1. **Blender native + SEUT + Wine.** SEUT 1.2.2-alpha.3 installs and enables in Fedora's Blender 5.2.4 (verified
+   here, in a separate Blender profile; it prints Python `SyntaxWarning`s about escape sequences, nothing else).
+   It **cannot export on Linux without changes to its code**, even with Wine registered with `binfmt_misc`
+   (SEUT source, v1.2.2-alpha.3):
+   - Every tool call is `subprocess.check_output(<list>, shell=True)` (`utils/seut_tool_utils.py` `call_tool`,
+     `export/seut_export_utils.py` `callTool`). On POSIX that runs only the list's first item as the command and
+     hands the rest to the shell, not to the program
+     ([Python docs: `subprocess`, Popen `shell`](https://docs.python.org/3/library/subprocess.html#popen-constructor)).
+     So MwmBuilder, FBXImporter, the Havok filter and texconv would start with no arguments (verified here: a
+     script called that way saw 0 arguments).
+   - Paths are built and checked with backslashes. The export check wants `Models\` in the export path
+     (`seut_errors.py` `check_export`, `seut_scene.py` `update_export_exportPath`), so a Linux path is refused
+     with error E014; `create_relative_path` (`seut_utils.py`), used for texture paths in the model XML, LOD
+     references and the `.sbc`'s `<Model>`, looks for `\<folder>\`; the export folder is joined as
+     `path + "\\"` (`export/seut_ot_export.py`).
 2. **Run Windows Blender + SEUT entirely inside a Wine prefix.** Plausible but heavy; GPU/OpenGL under Wine is a
    risk.
 3. **A Windows VM** (e.g. GNOME Boxes or virt-manager) or another Windows PC is the reliable fallback: run Route A

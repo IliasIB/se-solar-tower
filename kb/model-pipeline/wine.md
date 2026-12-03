@@ -23,7 +23,7 @@ routes that use it are in [the hub](../model-pipeline.md#route-b-wine-on-linux-e
   (`StollieMWMBuilder_0.3.3.zip`, checked 2026-12-03). It calls it as
   `MwmBuilder.exe /f /s:<dir> /m:<SubtypeId>*.fbx /o:<out> /x:<materials>` (SEUT source:
   `export/seut_mwmbuilder.py`). The zip ships AssimpNet with native `runtimes/` for win, linux and osx.
-- Route B1 needs Blender's `subprocess` to reach host Wine. A **flatpak Blender cannot**: the flatpak sandbox has
+- Running SEUT's tools from Blender needs Blender's `subprocess` to reach host Wine. A **flatpak Blender cannot**: the flatpak sandbox has
   no `wine` and no `binfmt_misc` passthrough. Use Blender from the distribution (Fedora: `sudo dnf install
   blender`) or the blender.org tarball for this route.
   Headless export from a flatpak Blender does work:
