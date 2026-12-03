@@ -14,6 +14,12 @@ The agent cannot run the game. The loop is: **build and check → the user tests
 4. Afterwards: `python3 tools/se_log.py` shows errors, warnings and mod lines from the newest game log.
    `--mod <Name>` narrows to one mod; `--all` prints the whole log.
 
+**Throwaway test mods** (a one-off block to try a tool, not a project of the copy) are built in the session
+scratchpad and copied into the data folder's `Mods/` under a name starting with `ZZTest`. The prefix is this
+framework's convention, not the game's: it marks them as the agent's to remove once the test is done, with a plain
+`rm -r <Mods>/ZZTest<Name>` (the guard hook allows exactly that; CLAUDE.md rule 2). Everything else in `Mods/` is
+the user's.
+
 ## What needs what to apply
 
 ([wiki: Troubleshooting](https://spaceengineers.wiki.gg/wiki/Modding/Troubleshooting))

@@ -28,6 +28,16 @@ destroy='(rm|rmdir|shred|unlink|find +[^|;&`]*(-delete|-exec +rm))'
 # find puts the path before -delete, so for find check the path first and the action after it too.
 finddel='find +[^|;&`]*%s[^|;&`]*(-delete|-exec +rm)'
 
+# One exception (CLAUDE.md rule 2): throwaway local test mods the agent made, named ZZTest* (kb/testing.md), may be
+# removed, but only by a command that is nothing but `rm -r[f]` of such folders: every argument ends in
+# /Mods/ZZTest<name>, no globs, no `..`, nothing chained.
+q='(\\")?'
+zz="[^ \"\\\\|;&\`*?]*/Mods/ZZTest[A-Za-z0-9_-]+/?"
+if printf '%s' "$input" | grep -Eq "\"command\" *: *\"rm +(-[rRf]+ +)+(${q}${zz}${q} +)*${q}${zz}${q}\" *[,}]" \
+  && ! printf '%s' "$input" | grep -q '\.\./'; then
+  exit 0
+fi
+
 for target in "$data" "$install"; do
   if printf '%s' "$input" | grep -Eq "${start}${destroy}[^|;&\`]*${target}" \
     || printf '%s' "$input" | grep -Eq "${start}$(printf "$finddel" "$target")"; then

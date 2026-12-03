@@ -33,6 +33,17 @@ block 'git reset --hard HEAD~1'
 block 'git clean -fd'
 block 'git add -f tools/.cache'
 
+# Throwaway test mods named ZZTest* may go, alone and by name only.
+allow "rm -r $PFX/Mods/ZZTestLShape"
+allow "rm -rf $PFX/Mods/ZZTestLShape/ $PFX/Mods/ZZTestCube"
+allow 'rm -r \"$SE_DATA_DIR/Mods/ZZTestFoo\"'
+block "rm -r $PFX/Mods/ZZTest*"
+block "rm -r $PFX/Mods/ZZTestA $PFX/Saves"
+block "rm -r $PFX/Mods/ZZTestA/../TheFactoryMustGrow"
+block "rm -r $PFX/Mods/ZZTestA && rm -r $PFX/Saves"
+block "rm -r $PFX/Mods/MyRealMod"
+block "rm -r $PFX/Mods/ZZTestA/Data/../../Foo"
+
 allow "ls $PFX"
 allow "cat $P/common/SpaceEngineers/Content/Data/Ammos.sbc"
 allow "cp $P/common/SpaceEngineers/Content/Data/Ammos.sbc MyMod/Content/Data/"

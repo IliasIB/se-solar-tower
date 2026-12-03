@@ -61,6 +61,8 @@ Framework-owned paths (synced between copies by `tools/framework_sync.py`): `CLA
 2. **Leave irreversible actions to the user.** Do not delete anything in the game's data folder (saves, `Mods/`,
    `Storage/`, `modinfo.sbmi`) or the game install. Do not run `git push --force`, `git reset --hard` or
    `git clean -f`. Show the exact command and let the user run it (`! <command>` in the prompt).
+   One exception: throwaway test mods you made, named `ZZTest*` in `Mods/` ([kb/testing.md](kb/testing.md#the-loop)),
+   you remove yourself when the test is done.
    `.claude/hooks/guard.sh` enforces this; it is a seatbelt, not permission to try.
 3. **Never edit game files.** `Content/` in the game install is read-only reference. To change a vanilla definition,
    copy it into the mod (`tools/sbc_find.py` extracts one) and edit the copy.
