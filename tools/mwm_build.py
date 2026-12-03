@@ -21,6 +21,10 @@ What the .blend must look like:
   - Empties become dummies, with their custom properties. A subpart is an empty named subpart_<X> with a text
     custom property file = the subpart's model name without .mwm, in the same folder as this model. Build the
     subpart from its own .blend with --subpart. A .NNN suffix on an empty's name is dropped in the export.
+    Interaction areas and conveyor ports are empties named detector_… (kb/assets.md#dummies-the-game-reads); an
+    empty's scale is its box size. A mesh named <x>_section is a section a highlight property can name; MwmBuilder
+    only reads sections under one root object, so then parent everything to one root mesh and the sections
+    directly to it (checked).
   - Materials: each material is named after a vanilla SE material (e.g. PaintedMetal_Darker) and becomes a
     <MaterialRef>; names are checked against the Mod SDK's material library. Any other material is a custom
     material, an inline <Material>: its textures are Image Texture nodes named CM, NG, ADD, ALPHAMASK (SEUT) or
@@ -100,6 +104,7 @@ report = {"models": [], "placeholders": [], "material_info": {}, "errors": [], "
 err, warn = report["errors"].append, report["warnings"].append
 SHAPES = {"CONVEX_HULL": "Hull", "BOX": "Box", "SPHERE": "Sphere", "CYLINDER": "Cylinder",
           "CAPSULE": "Capsule", "MESH": "Mesh", "CONE": "Hull"}  # SEUT: export/seut_custom_fbx_exporter.py
+SECTION_RE = re.compile(r"^.+_section")  # MwmBuilder: ^(?<prefix>.+)_section_?(?<suffix>.*)$
 scene = bpy.context.scene
 
 # Which objects make which model. Top-level collections named Main, LOD<n>, BS<n> and BS<n> LOD<m> (SEUT's
@@ -236,6 +241,29 @@ for (bs, lod), (col, objs) in sorted(groups.items()):
                 err(f"{e.name}: a subpart_ empty needs a text custom property 'file' (the subpart's model name)")
             elif f.lower().endswith(".mwm"):
                 err(f"{e.name}: 'file' is the model name without .mwm (the game adds it)")
+    # MwmBuilder makes a section (what a dummy's highlight names) only of a node called <x>_section… that is a
+    # direct child of the FBX's first top-level node (kb/model-pipeline.md#lods-build-stages-and-subparts).
+    # With one root object the order of top-level nodes does not matter.
+    exported = visual + empties
+    sections = [o for o in visual if SECTION_RE.match(o.name)]
+    if sections:
+        roots = [o for o in exported if o.parent not in exported]
+        if len(roots) != 1:
+            err(f"{name}: has _section meshes ({', '.join(o.name for o in sections)}) but {len(roots)} top-level "
+                f"objects ({', '.join(o.name for o in roots)}); MwmBuilder reads sections only under one root "
+                f"object: parent the model's meshes and empties to one root mesh (as SEUT does)")
+        else:
+            for o in sections:
+                if o.parent is not roots[0]:
+                    err(f"{o.name}: a _section mesh must be a direct child of the root object {roots[0].name}")
+    section_names = {o.name for o in sections}
+    for e in empties:
+        h = e.get("highlight")
+        if isinstance(h, str):
+            missing = [s for s in h.split(";") if s and s not in section_names]
+            if missing:
+                warn(f"{e.name}: highlight names {', '.join(missing)}, not a _section mesh of {name}; "
+                     f"nothing will light up")
     for o in collision:
         rb = o.rigid_body
         if rb.collision_shape == "COMPOUND":

@@ -203,13 +203,19 @@ in place and facing the right way, no errors in the log).
   a build stage without collision of its own a copy of the main model's `.hkt` (`export/seut_ot_export.py`,
   `export_mwm`).
 - **Dummies**: every FBX node that has metadata (custom properties) and no mesh becomes a dummy, with its transform
-  and its properties as custom data; a `dummy_` prefix is removed from the name, and duplicate names are an error.
+  combined through its parents, and its properties as custom data; `dummy_` is removed anywhere in the name;
+  duplicate names are an error. Via `mwm_build.py`: 1 Blender unit = 1 m; Blender −Y/+Y/+X/+Z → the block's
+  Front/Back/Left/Up (verified here by reading the `.mwm` back).
   Blender's stock exporter with `use_custom_props=True` and empties in `object_types` writes an empty's custom
   properties so that they arrive (verified here: name and `file` value inside the `.mwm`).
 - **Subparts**: the game turns each dummy whose name contains `subpart_` and that has a `file` property into a
   subpart, on any entity. The subpart's name is the rest after `subpart_`; its model is
   `<folder of the parent model>\<file>.mwm`, so `file` is the model name without extension, relative to the parent
   model's folder. Its starting transform is the dummy's, normalised (scale dropped).
+- **Sections**: MwmBuilder makes a section of each node named `<x>_section…` (regex
+  `^(?<prefix>.+)_section_?(?<suffix>.*)$`), but only among the children of the FBX's **first top-level node**
+  (`GenerateMeshSections`): parent everything to one root object, as SEUT expects (warnings W005–W007). Verified
+  here: a top-level `Screen_section` gave no section; parented to the root mesh, its `highlight` works in game.
 - **Subpart axes**: SEUT exports a subpart model with `axis_forward='-Z'` instead of `'Z'`, the parent with `'Z'`
   (`export_to_fbxfile`). With the stock exporter that gives the right result: an asymmetric subpart sat at its
   empty and faced the way it did in Blender (verified here).

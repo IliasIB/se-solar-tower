@@ -36,6 +36,36 @@ Blender is in [model-pipeline.md](model-pipeline.md).
 - Prefer the game's tiled materials and decals over custom textures: less VRAM, consistent look.
 - Model changes to empties/dummies, collisions and animations need a **full game restart** ([testing.md](testing.md)).
 
+### Dummies the game reads
+
+A model's dummies (empties in Blender) give a block its interaction areas, conveyor ports and attachment points.
+Names are lower-cased and split on `_` before matching. Sources: decompiled `MyUseObjectsComponent`,
+`MyConveyorLine.GetBlockLinePositions`, `MyCharacterDetectorComponent`, `MyHighlightSystem` (`Sandbox.Game.dll`)
+and the `[MyUseObject]` classes (`Sandbox.Game.dll`, `SpaceEngineers.Game.dll`), game build 26815036. Verified
+here on a cargo-container block: terminal, inventory and conveyor access, full and in-only ports, highlight.
+
+- **Interaction areas**: a dummy `detector_<type>_…` makes an area you aim at and press F. The area is a unit cube
+  (−0.5…0.5) transformed by the dummy's matrix, so the empty's **scale is the box size in metres** (a Blender cube
+  empty at display size 0.5 draws exactly that box); rotation is kept. `<type>` is the second part of the name:
+  `terminal`, `conveyor` and `inventory` (both open the inventory), `textpanel`, `panel` (button panel), `door`,
+  `advanceddoor`, `cockpit`, `cryopod`, `block` (medical room), `wardrobe`, `ladder`, `maintenance`, `store`,
+  `contract`, `ATM`, `jukebox…`, `vendingMachine…`, among others; which ones work on which block class is not
+  verified beyond terminal, conveyor and inventory on a cargo container.
+- **Highlight**: a custom property `highlight` on an area dummy lists, separated by `;`, the model **sections**
+  outlined when aiming at it (otherwise the box itself is outlined); `highlighttype` = `edge` gives an edge
+  highlight. A section is a mesh named `<x>_section…`; MwmBuilder only makes sections under certain conditions
+  ([model-pipeline.md](model-pipeline.md#lods-build-stages-and-subparts)).
+- **Conveyor ports**: every dummy `detector_conveyor…` (`detector_conveyor_1`, `detector_conveyorline_1`, …) is a
+  port, on blocks that have conveyor endpoints (cargo containers, production blocks, …). The dummy's **position**
+  picks the port: the block cell it lies in (clamped into the block) and the face in the dominant direction from
+  that cell's centre, so put it at the face centre. A third part `small` makes it a small-conveyor port; `in` or
+  `out` (third or fourth part) lets items pass only into or out of the block. `detector_conveyor_…` is also an
+  inventory access area; `detector_conveyorline_…` is a port only (its use-object type `conveyorline` does not
+  exist).
+- Other names the game looks for (`subpart_`, `detector_upgrade`, `detector_shiptool`, `thruster_flame`,
+  `muzzle_…`, `camera`, `light_`, …): SEUT's dummy presets (its asset pack's `Config/dummies.cfg`) list them
+  with short descriptions; subparts are in [model-pipeline.md](model-pipeline.md#lods-build-stages-and-subparts).
+
 ## Textures
 
 ([wiki: Assets](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Assets#Creating_Textures),

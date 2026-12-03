@@ -47,7 +47,8 @@ in-game check) is what breaks later. Each step links the KB file that explains i
 
 The Wine route of [model-pipeline.md](model-pipeline.md#route-b-wine-on-linux-experimental), wrapped in
 `tools/mwm_build.py` (verified here in game: a 2.5 m cube, an off-centre L-shape, rotated and parented colliders, and
-a block with a LOD, three build stages and a subpart).
+a block with a LOD, three build stages and a subpart, a cargo block with interaction areas, conveyor ports and a
+highlight).
 
 1. Once per PC: the Wine prefix with Wine Mono and Havok Content Tools 2013
    ([model-pipeline.md](model-pipeline.md#collision-under-wine)), a native Blender, the Mod SDK. Check with
@@ -57,7 +58,9 @@ a block with a LOD, three build stages and a subpart).
    moved, rotated, scaled or parented freely. For LODs and build stages put each model in a top-level collection
    `Main`, `LOD1` (custom property `lod_distance`), `BS1`, `BS1 LOD1`, …; a subpart is an empty `subpart_<X>` with a
    text custom property `file` = the subpart's model name, and the subpart is built from its own `.blend` with
-   `--subpart` into the same folder. A material with a non-vanilla name is a custom material: give it Image Texture
+   `--subpart` into the same folder. Interaction areas and conveyor ports are empties named `detector_…`, scaled to
+   the box size ([assets.md](assets.md#dummies-the-game-reads)); for a `highlight`, parent everything to one root
+   mesh and the `<x>_section` meshes directly to it. A material with a non-vanilla name is a custom material: give it Image Texture
    nodes with `_cm`/`_ng`/`_add`/`_alphamask` images (sources in `art/`) and pass `--textures
    <Project>/Content/Textures/Models/<…>`; the tool converts them with texconv (the tool's docstring has the
    details).
