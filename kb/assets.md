@@ -11,7 +11,9 @@ Blender is in [model-pipeline.md](model-pipeline.md).
 - Paths in `.sbc` are **relative to the mod root**, falling back to the game's `Content/` if the file is not in
   the mod. A path found in neither shows an error in the F11 debug menu.
 - **Models** are referenced from `.sbc` (`<Model>Models\Cubes\Large\antenna.mwm</Model>`). LODs and subparts
-  (`subpart_*` empties) are referenced *by the model*, root-relative: renaming or moving those files breaks them.
+  (`subpart_*` empties) are referenced *by the model*: LODs root-relative, subparts relative to the parent model's
+  folder ([model-pipeline.md](model-pipeline.md#lods-build-stages-and-subparts)). Renaming or moving those files
+  breaks them.
 - **Model textures** are stored as root-relative paths inside the `.mwm`, again mod first, then game.
 - **Other textures** (icons, voxel materials, LCD textures, transparent materials) are referenced from `.sbc`.
 - **Sounds** are referenced only by `Audio` definitions; everything else uses the audio definition's subtype.

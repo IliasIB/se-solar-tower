@@ -5,7 +5,7 @@ The standard way to make a model is Blender with the **SEUT** add-on
 Windows tools that build `.mwm` files. **None of that pipeline is supported on Linux.** This page has the supported
 (Windows) route and an experimental Wine route. On this machine `texconv`, `xWMAEncode`, MwmBuilder and the Havok collision
 tools run under Wine, and a block whose model, collision and icon were built that way loads and works in game
-(verified here, game version 01_211_019). SEUT itself has not been tried.
+(verified here, game version 01_211_019), as do LODs, build stages and subparts. SEUT itself has not been tried.
 
 ## Why Linux is a problem
 
@@ -172,6 +172,42 @@ file is an NSIS installer: `wine HavokContentTools_2013-1-0_20130717_64Bit_PcXs.
 a warning that no Maya module file could be created (the Maya plugin, not used) and a DirectX error from the
 bundled `dxwebsetup.exe` (the web installer fails under Wine; the filter manager runs without it). VC++ 2012 was
 installed first (`vcredist_x86.exe /install /quiet /norestart`); whether Havok needs it is not verified.
+
+## LODs, build stages and subparts
+
+How MwmBuilder 0.3.3 and the game handle the extra models of a block. Decompiled MwmBuilder (`MyModelBuilder.Build`,
+`MyModelProcessor.CalculateMetadata`, `ProgramContext.ProcessFile`) and game (`VRage.Game.dll`:
+`MyEntitySubpart.GetSubpartFromDummy`, `MyEntity` model init), game build 26815036. `tools/mwm_build.py` builds all
+of them from one `.blend`; a block with a LOD, three build stages (one with its own LOD) and a subpart built that
+way works in game (verified here: stages while welding in survival, LOD switch beyond its distance, subpart
+in place and facing the right way, no errors in the log).
+
+- **One XML per FBX.** MwmBuilder builds every FBX matching `/m:` as its own `.mwm` and reads `<Name>.xml` and
+  `<Name>.hkt` next to each one. SEUT runs it once with `/m:<SubtypeId>*.fbx` over all of them.
+- **LODs** are found by file name: for `<Name>.fbx` it looks for `<Name>_LOD1.fbx`, `<Name>_LOD2.fbx`, … in the
+  same folder and stops at the first missing one. The n-th `<LOD Distance="…">` of `<Name>.xml` gives LOD n its
+  distance; the reference stored in the `.mwm` is built from the source folder's path from its last `models\` on
+  plus `<Name>_LOD<n>` (e.g. `Models\Cubes\Large\X_LOD1`), whatever the XML's `<Model>` says (a different one only
+  logs `name differs`). So the source folder must mirror the mod's `Models/` path, or the game looks in the wrong
+  place. The Mod SDK's model XMLs show the same form (`OriginalContent/Models/Components/PowerCellComponent.xml`).
+  A build stage has its own LODs the same way (`X_BS1_LOD1`).
+- **Build stages** are ordinary separate models (SEUT names them `<SubtypeId>_BS<n>`), listed in the block's
+  `<BuildProgressModels>` with a `BuildPercentUpperBound` each; vanilla uses even steps ending at `1.00`. SEUT gives
+  a build stage without collision of its own a copy of the main model's `.hkt` (`export/seut_ot_export.py`,
+  `export_mwm`).
+- **Dummies**: every FBX node that has metadata (custom properties) and no mesh becomes a dummy, with its transform
+  and its properties as custom data; a `dummy_` prefix is removed from the name, and duplicate names are an error.
+  Blender's stock exporter with `use_custom_props=True` and empties in `object_types` writes an empty's custom
+  properties so that they arrive (verified here: name and `file` value inside the `.mwm`).
+- **Subparts**: the game turns each dummy whose name contains `subpart_` and that has a `file` property into a
+  subpart, on any entity. The subpart's name is the rest after `subpart_`; its model is
+  `<folder of the parent model>\<file>.mwm`, so `file` is the model name without extension, relative to the parent
+  model's folder. Its starting transform is the dummy's, normalised (scale dropped).
+- **Subpart axes**: SEUT exports a subpart model with `axis_forward='-Z'` instead of `'Z'`, the parent with `'Z'`
+  (`export_to_fbxfile`). With the stock exporter that gives the right result: an asymmetric subpart sat at its
+  empty and faced the way it did in Blender (verified here).
+- MwmBuilder output is not byte-for-byte reproducible: two builds of the same input differ in 16 bytes
+  (verified here), so compare `.mwm` files by content, not by hash.
 
 ## Textures and audio without SEUT
 

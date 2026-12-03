@@ -3,22 +3,29 @@
 
 Four steps, the same ones SEUT runs on Windows:
 
-  1. Blender (headless) exports the visible meshes to <Name>.fbx and the collision meshes to <Name>.hkt.fbx
-  2. FBXImporter.exe (Wine) turns <Name>.hkt.fbx into a raw <Name>.hkt
-  3. Havok's hctStandAloneFilterManager.exe (Wine) makes the final <Name>.hkt (rigid bodies)
-  4. MwmBuilder.exe (Wine, on Wine Mono) builds <Name>.mwm from the FBX, an XML and the .hkt
+  1. Blender (headless) exports each model's visible meshes and empties to <Model>.fbx and its collision meshes
+     to <Model>.hkt.fbx
+  2. FBXImporter.exe (Wine) turns each <Model>.hkt.fbx into a raw <Model>.hkt
+  3. Havok's hctStandAloneFilterManager.exe (Wine) makes the final <Model>.hkt (rigid bodies)
+  4. MwmBuilder.exe (Wine, on Wine Mono) builds every <Model>.mwm from its FBX, an XML and the .hkt, in one run
 
 What the .blend must look like:
-  - Visual meshes: every mesh object in the scene that has no rigid body and is not hidden from render.
+  - Models: top-level collections named like SEUT's: Main -> <Name>.mwm, LOD1, LOD2, … -> <Name>_LOD1.mwm, …,
+    BS1, BS2, … (build stages) -> <Name>_BS1.mwm, …, and "BS1 LOD1" … -> <Name>_BS1_LOD1.mwm. Text after the role
+    and a space is ignored ("LOD1 far" is LOD1). Each LOD collection needs a custom property lod_distance (metres,
+    increasing). Without a Main collection the whole scene is the main model.
+  - Visual meshes: every mesh object of the model that has no rigid body and is not hidden from render.
   - Collision: every mesh object with a Blender rigid body (Physics tab). Its shape (Box, Sphere, Capsule,
-    Cylinder, Convex Hull, Mesh), mass, friction, restitution and margin are passed to Havok. At most 10, no
-    Compound shape. None means the model has no collision.
+    Cylinder, Convex Hull, Mesh), mass, friction, restitution and margin are passed to Havok. At most 10 per model,
+    no Compound shape, none in LODs. A build stage without its own gets the main model's collision (as SEUT does).
+  - Empties become dummies, with their custom properties. A subpart is an empty named subpart_<X> with a text
+    custom property file = the subpart's model name without .mwm, in the same folder as this model. Build the
+    subpart from its own .blend with --subpart. A .NNN suffix on an empty's name is dropped in the export.
   - Materials: each material is named after a vanilla SE material (e.g. PaintedMetal_Darker) and becomes a
     <MaterialRef>; names are checked against the Mod SDK's material library. Custom materials with their own
     textures are not supported yet. Materials without an Image Texture node on Base Color get a placeholder one in
     the export (MwmBuilder drops materials that have no diffuse texture); the .blend is never saved.
   - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m.
-  LODs, build stages, subparts and dummies (empties) are not handled.
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
 2013 installed (setup: kb/model-pipeline.md#route-b-wine-on-linux-experimental and #collision-under-wine), and the
@@ -29,8 +36,10 @@ Usage:
     python3 tools/mwm_build.py --check                         # what is installed, what is missing
     python3 tools/mwm_build.py art/Box.blend --out MyMod/Content/Models/Cubes/Large
     python3 tools/mwm_build.py art/Box.blend --name ABC_LG_Box --out … --keep   # keep the work folder
+    python3 tools/mwm_build.py art/Door.blend --name ABC_LG_Door_Leaf --subpart --out …
 
-Writes: the .mwm into --out (overwriting one of the same name), a work folder in the system temp dir (deleted
+Writes: the .mwm files into --out (overwriting those of the same name), and prints the BuildProgressModels for
+the block definition when there are build stages; a work folder in the system temp dir (deleted
 unless --keep or the build fails), and the downloads in tools/.cache/. Exit code 0 = .mwm written, 1 = a step
 failed, 2 = bad usage or missing setup. Environment: SE_WINE_PREFIX (default ~/.local/share/se-modding/wine),
 BLENDER (default: blender on PATH). Standard library only.
@@ -79,90 +88,202 @@ MWMBUILDER_DIR = CACHE / "MwmBuilder-0.3.3"
 
 # Runs inside Blender. Arguments come as one JSON string after "--".
 BLENDER_SCRIPT = r'''
-import bpy, json, sys
+import bpy, json, re, sys
+from mathutils import Matrix
 a = json.loads(sys.argv[sys.argv.index("--") + 1])
-report = {"visual": [], "collision": [], "materials": [], "placeholders": [], "errors": [], "warnings": []}
+report = {"models": [], "placeholders": [], "errors": [], "warnings": []}
+err, warn = report["errors"].append, report["warnings"].append
 SHAPES = {"CONVEX_HULL": "Hull", "BOX": "Box", "SPHERE": "Sphere", "CYLINDER": "Cylinder",
           "CAPSULE": "Capsule", "MESH": "Mesh", "CONE": "Hull"}  # SEUT: export/seut_custom_fbx_exporter.py
+scene = bpy.context.scene
 
-meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-collision = [o for o in meshes if o.rigid_body is not None]
-visual = [o for o in meshes if o.rigid_body is None and not o.hide_render]
-report["visual"] = [o.name for o in visual]
-report["collision"] = [o.name for o in collision]
-if not visual:
-    report["errors"].append("no visual mesh: every mesh has a rigid body or is hidden from render")
+# Which objects make which model. Top-level collections named Main, LOD<n>, BS<n> and BS<n> LOD<m> (SEUT's
+# collection names) each make one model; without a Main collection the whole scene is the main model.
+# Key: (build stage, LOD); 0 = none.
+ROLE = re.compile(r"^(?:(main)|lod(\d+)|bs(\d+)(?:[ _]lod(\d+))?)(?=$|[\s(])", re.I)
+groups, lod_cols, unnamed = {}, {}, []
+for c in scene.collection.children:
+    m = ROLE.match(c.name)
+    if not m:
+        unnamed.append(c.name)
+        continue
+    if c.hide_render:
+        warn(f"collection {c.name!r} is disabled in renders; skipped")
+        continue
+    key = (0, 0) if m.group(1) else (0, int(m.group(2))) if m.group(2) else (int(m.group(3)), int(m.group(4) or 0))
+    if key in groups:
+        err(f"collections {groups[key][0]!r} and {c.name!r} make the same model")
+        continue
+    groups[key] = (c.name, list(c.all_objects))
+    if key[1]:
+        lod_cols[key] = c
+if not groups:
+    groups[(0, 0)] = ("scene", list(scene.objects))
+elif (0, 0) not in groups:
+    err("LOD/BS collections need a Main collection for the main model")
+else:
+    loose = [o.name for o in scene.collection.objects]
+    if loose:
+        warn(f"objects outside the Main/LOD/BS collections are ignored: {', '.join(loose)}")
+    for n in unnamed:
+        warn(f"collection {n!r} ignored (not Main, LOD<n>, BS<n> or BS<n> LOD<m>)")
+
+# Build stages and LODs must be numbered 1, 2, … without gaps; each LOD needs an increasing lod_distance (metres,
+# a custom property on its collection, as SEUT names it).
+stages = sorted({bs for bs, lod in groups if bs})
+if stages != list(range(1, len(stages) + 1)):
+    err(f"build stages must be BS1, BS2, … without gaps; found {', '.join(f'BS{n}' for n in stages)}")
+lods_of = {}
+for bs, lod in sorted(groups):
+    if lod:
+        if (bs, 0) not in groups:
+            err(f"collection {groups[(bs, lod)][0]!r} has no BS{bs} collection to be a LOD of")
+        lods_of.setdefault(bs, []).append(lod)
+lod_distance = {}
+for bs, lods in lods_of.items():
+    if lods != list(range(1, len(lods) + 1)):
+        err(f"LODs of {'BS%d' % bs if bs else 'Main'} must be LOD1, LOD2, … without gaps")
+    last = 0.0
+    for lod in lods:
+        c = lod_cols[(bs, lod)]
+        d = c.get("lod_distance")
+        if not isinstance(d, (int, float)) or d <= last:
+            err(f"collection {c.name!r}: needs a custom property lod_distance (metres), larger than the previous "
+                f"LOD's ({last:g})")
+            continue
+        lod_distance[(bs, lod)] = float(d)
+        last = float(d)
+
+def model_name(bs, lod):
+    return a["name"] + (f"_BS{bs}" if bs else "") + (f"_LOD{lod}" if lod else "")
 
 def has_diffuse_image(mat):
-    for link in mat.node_tree.links:
-        if link.from_node.type == "TEX_IMAGE" and link.to_socket.name == "Base Color":
-            return True
-    return False
+    return any(l.from_node.type == "TEX_IMAGE" and l.to_socket.name == "Base Color" for l in mat.node_tree.links)
 
-seen = set()
-for o in visual:
-    if not o.material_slots or any(s.material is None for s in o.material_slots):
-        report["errors"].append(f"{o.name}: a face without material (every slot needs a vanilla material)")
-    for s in o.material_slots:
-        m = s.material
-        if m is None or m.name in seen:
-            continue
-        seen.add(m.name)
-        report["materials"].append(m.name)
-        if m.node_tree is None:
-            m.use_nodes = True
-        if not has_diffuse_image(m):
-            nt = m.node_tree
-            bsdf = next((n for n in nt.nodes if "Base Color" in n.inputs), None)
-            if bsdf is None:
-                bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-            img = bpy.data.images.new(m.name + "_cm", 4, 4)
-            img.source = "FILE"
-            img.filepath = m.name + "_cm.dds"
-            tex = nt.nodes.new("ShaderNodeTexImage")
-            tex.image = img
-            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-            report["placeholders"].append(m.name)
+patched = set()
+def ensure_diffuse(m):
+    # MwmBuilder drops materials without a diffuse texture (kb/model-pipeline.md#mwmbuilder-without-seut).
+    if m.name in patched:
+        return
+    patched.add(m.name)
+    if m.node_tree is None:
+        m.use_nodes = True
+    if has_diffuse_image(m):
+        return
+    nt = m.node_tree
+    bsdf = next((n for n in nt.nodes if "Base Color" in n.inputs), None) or nt.nodes.new("ShaderNodeBsdfPrincipled")
+    img = bpy.data.images.new(m.name + "_cm", 4, 4)
+    img.source = "FILE"
+    img.filepath = m.name + "_cm.dds"
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    report["placeholders"].append(m.name)
 
-if len(collision) > 10:
-    report["errors"].append(f"{len(collision)} collision objects; Havok takes at most 10 (join some)")
-for o in collision:
-    rb = o.rigid_body
-    if rb.collision_shape == "COMPOUND":
-        report["errors"].append(f"{o.name}: Compound collision shape is not supported")
-    if rb.collision_shape == "CONE":
-        report["warnings"].append(f"{o.name}: Cone is not a Havok shape; exported as Hull")
-    if o.modifiers:
-        report["warnings"].append(f"{o.name}: has modifiers; SEUT requires them applied (the export applies them)")
-    o["hkTypeRigidBody"] = "hkRigidBody"
-    o["mass"] = float(rb.mass)
-    o["friction"] = float(rb.friction)
-    o["restitution"] = float(rb.restitution)
-    o["hkTypeShape"] = "hkShape"
-    o["shapeType"] = SHAPES.get(rb.collision_shape, rb.collision_shape)
-    if rb.use_margin:
-        o["extraRadius"] = float(rb.collision_margin)
+models = []
+for (bs, lod), (col, objs) in sorted(groups.items()):
+    name = model_name(bs, lod)
+    visual = [o for o in objs if o.type == "MESH" and o.rigid_body is None and not o.hide_render]
+    collision = [o for o in objs if o.type == "MESH" and o.rigid_body is not None]
+    empties = [o for o in objs if o.type == "EMPTY" and not o.hide_render]
+    if not visual:
+        err(f"{name} ({col}): no visual mesh (every mesh has a rigid body or is hidden from render)")
+    if lod and collision:
+        err(f"{name} ({col}): a LOD has no collision; remove the rigid bodies "
+            f"{', '.join(o.name for o in collision)}")
+        collision = []
+    if len(collision) > 10:
+        err(f"{name}: {len(collision)} collision objects; Havok takes at most 10 (join some)")
+    materials = []
+    for o in visual:
+        if not o.material_slots or any(s.material is None for s in o.material_slots):
+            err(f"{o.name}: a face without material (every slot needs a vanilla material)")
+        for s in o.material_slots:
+            if s.material is not None and s.material.name not in materials:
+                materials.append(s.material.name)
+                ensure_diffuse(s.material)
+    for e in empties:
+        base = re.sub(r"\.\d{3}$", "", e.name)
+        if base.lower().startswith("subpart_"):
+            f = e.get("file")
+            if not isinstance(f, str) or not f:
+                err(f"{e.name}: a subpart_ empty needs a text custom property 'file' (the subpart's model name)")
+            elif f.lower().endswith(".mwm"):
+                err(f"{e.name}: 'file' is the model name without .mwm (the game adds it)")
+    for o in collision:
+        rb = o.rigid_body
+        if rb.collision_shape == "COMPOUND":
+            err(f"{o.name}: Compound collision shape is not supported")
+        if rb.collision_shape == "CONE":
+            warn(f"{o.name}: Cone is not a Havok shape; exported as Hull")
+        if o.modifiers:
+            warn(f"{o.name}: has modifiers; SEUT requires them applied (the export applies them)")
+        o["hkTypeRigidBody"] = "hkRigidBody"
+        o["mass"] = float(rb.mass)
+        o["friction"] = float(rb.friction)
+        o["restitution"] = float(rb.restitution)
+        o["hkTypeShape"] = "hkShape"
+        o["shapeType"] = SHAPES.get(rb.collision_shape, rb.collision_shape)
+        if rb.use_margin:
+            o["extraRadius"] = float(rb.collision_margin)
+    models.append(dict(name=name, bs=bs, lod=lod, collection=col, visual=visual, collision=collision,
+                       empties=empties, materials=materials,
+                       lods=[lod_distance.get((bs, n)) for n in lods_of.get(bs, [])] if not lod else []))
 
 # Export settings from SEUT (export/seut_export_utils.py, export_to_fbxfile), except the scale: with the stock
-# exporter 0.01 gives true size (kb/model-pipeline.md#mwmbuilder-without-seut).
-common = dict(use_selection=True, object_types={"MESH"}, global_scale=0.01, apply_scale_options="FBX_SCALE_NONE",
-              axis_forward="Z", axis_up="Y", mesh_smooth_type="OFF", use_subsurf=False, use_mesh_modifiers=True,
-              use_mesh_edges=False, use_tspace=False, add_leaf_bones=False, bake_anim=False, path_mode="AUTO",
-              embed_textures=False)
+# exporter 0.01 gives true size (kb/model-pipeline.md#mwmbuilder-without-seut). A subpart model is exported with
+# forward -Z, as SEUT does for subpart scenes.
+common = dict(use_selection=True, global_scale=0.01, apply_scale_options="FBX_SCALE_NONE",
+              axis_forward="-Z" if a["subpart"] else "Z", axis_up="Y", mesh_smooth_type="OFF", use_subsurf=False,
+              use_mesh_modifiers=True, use_mesh_edges=False, use_tspace=False, add_leaf_bones=False, bake_anim=False,
+              path_mode="AUTO", embed_textures=False, use_custom_props=True)
+
+for lc in [bpy.context.view_layer.layer_collection]:
+    stack = [lc]
+    while stack:  # every collection selectable, so that use_selection can pick any object
+        l = stack.pop()
+        l.exclude = False
+        l.collection.hide_viewport = False
+        l.collection.hide_select = False
+        stack.extend(l.children)
+bpy.context.view_layer.update()
 
 def export(objs, path, havok):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
+        o.hide_viewport = False
+        o.hide_select = False
         o.hide_set(False)
         o.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=path, use_custom_props=havok, bake_space_transform=havok, **common)
+    bpy.ops.export_scene.fbx(filepath=path, object_types={"MESH"} if havok else {"MESH", "EMPTY"},
+                             bake_space_transform=havok, **common)
+
+def export_visual(m):
+    # Blender object names are unique per file, so the same dummy in Main and a BS is "subpart_x" and
+    # "subpart_x.001". The .NNN suffix is dropped for the export (SEUT does the same); names are swapped back after.
+    renames = []
+    for e in m["empties"]:
+        base = re.sub(r"\.\d{3}$", "", e.name)
+        if base != e.name:
+            other = bpy.data.objects.get(base)
+            old = e.name
+            if other is not None:
+                other.name = base + "__mwm_build_tmp"
+            e.name = base
+            renames.append((e, old, other, base))
+    try:
+        export(m["visual"] + m["empties"], f'{a["src"]}/{m["name"]}.fbx', False)
+    finally:
+        for e, old, other, base in reversed(renames):
+            e.name = old
+            if other is not None:
+                other.name = base
 
 def bake_world_into_mesh(objs):
     # The game keeps only the shapes of a .hkt and drops each rigid body's transform (MyModel loads it with
     # HkShapeLoader.LoadShapesListFromBuffer), so every offset and rotation must be in the vertices
     # (kb/model-pipeline.md#collision-under-wine). Each object goes to the origin with its world transform baked
     # into a copy of its mesh; bake_space_transform then puts the vertices into SE axes.
-    from mathutils import Matrix
     world = {o.name: o.matrix_world.copy() for o in objs}
     for o in objs:
         o.parent = None
@@ -172,10 +293,16 @@ def bake_world_into_mesh(objs):
     bpy.context.view_layer.update()
 
 if not report["errors"]:
-    export(visual, a["fbx"], False)
-    if collision:
-        bake_world_into_mesh(collision)
-        export(collision, a["hkt_fbx"], True)
+    for m in models:  # all visual exports first: baking collision moves objects that may be parents
+        export_visual(m)
+    for m in models:
+        if m["collision"]:
+            bake_world_into_mesh(m["collision"])
+            export(m["collision"], f'{a["hk"]}/{m["name"]}.hkt.fbx', True)
+for m in models:
+    report["models"].append(dict(name=m["name"], bs=m["bs"], lod=m["lod"], collection=m["collection"],
+                                 visual=[o.name for o in m["visual"]], collision=[o.name for o in m["collision"]],
+                                 empties=[o.name for o in m["empties"]], materials=m["materials"], lods=m["lods"]))
 with open(a["report"], "w") as f:
     json.dump(report, f)
 '''
@@ -257,84 +384,134 @@ def run(cmd: list[str], cwd: Path, log: Path, env: dict | None = None, ok_codes=
     return p.stdout
 
 
-def write_xml(path: Path, name: str, materials: list[str]) -> None:
-    # Same shape as SEUT's export_xml (export/seut_export_utils.py).
+def write_xml(path: Path, name: str, materials: list[str], lods: list[tuple[float, str]]) -> None:
+    # Same shape as SEUT's export_xml (export/seut_export_utils.py); LOD entries as in the Mod SDK's model XMLs.
     model = ET.Element("Model", Name=name)
     for k, v in (("RescaleFactor", "1.0"), ("Centered", "false"), ("RescaleToLengthInMeters", "false")):
         ET.SubElement(model, "Parameter", Name=k).text = v
     for m in materials:
         ET.SubElement(model, "MaterialRef", Name=m)
+    for distance, ref in lods:
+        lod = ET.SubElement(model, "LOD", Distance=f"{distance:g}")
+        ET.SubElement(lod, "Model").text = ref
     ET.indent(model)
     path.write_text(ET.tostring(model, encoding="unicode") + "\n", encoding="utf-8")
 
 
-def build(blend: Path, name: str, out: Path, work: Path) -> Path:
+def models_rel(out: Path) -> list[str] | None:
+    """The --out folder from its last Models/ part on, e.g. ['Models', 'Cubes', 'Large'], or None."""
+    parts = out.resolve().parts
+    idx = [i for i, p in enumerate(parts) if p.lower() == "models"]
+    return list(parts[idx[-1]:]) if idx else None
+
+
+def build_progress_snippet(rel: list[str], name: str, stages: int) -> str:
+    # Even steps, the last one 1.00, like SEUT's export_sbc and the vanilla definitions (0.33, 0.66, 1.00).
+    lines = ["<BuildProgressModels>"]
+    for n in range(1, stages + 1):
+        bound = 1.0 if n == stages else int(n / stages * 100) / 100
+        lines.append(f'    <Model BuildPercentUpperBound="{bound:.2f}" File="{chr(92).join(rel)}\\{name}_BS{n}.mwm" />')
+    lines.append("</BuildProgressModels>")
+    return "\n".join(lines)
+
+
+def build(blend: Path, name: str, out: Path, work: Path, subpart: bool) -> list[Path]:
     prefix = wine_prefix()
     mats = materials_dir()
     env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
 
-    # MwmBuilder needs a Models\ folder in the source path and writes the .mwm next to the FBX.
-    src = work / "Models"
+    # MwmBuilder needs a Models\ folder in the source path, writes each .mwm next to its FBX, and stores a LOD as
+    # the source folder from Models\ on plus <Name>_LOD<n> (decompiled MyModelBuilder.Build). So the work folder
+    # mirrors --out from its Models/ part on, and LOD references come out as the game will look them up.
+    rel = models_rel(out) or ["Models"]
+    src = work.joinpath(*rel)
     hk = work / "collision"  # kept apart so MwmBuilder never sees the collision FBX
     for d in (src, hk, work / "out"):
         d.mkdir(parents=True, exist_ok=True)
-    fbx, hkt_fbx, hkt = src / f"{name}.fbx", hk / f"{name}.hkt.fbx", hk / f"{name}.hkt"
 
     print("1/4 Blender export")
     script = work / "export.py"
     script.write_text(BLENDER_SCRIPT)
     report_path = work / "export.json"
-    args = json.dumps({"fbx": str(fbx), "hkt_fbx": str(hkt_fbx), "report": str(report_path)})
+    args = json.dumps({"src": str(src), "hk": str(hk), "name": name, "subpart": subpart,
+                       "report": str(report_path)})
     run([blender_exe(), "-b", "--factory-startup", str(blend), "--python", str(script), "--", args],
         work, work / "blender.log")
     if not report_path.is_file():
         raise Fail(f"Blender wrote no report; output in {work / 'blender.log'}")
     rep = json.loads(report_path.read_text())
-    print(f"  visual: {', '.join(rep['visual']) or '-'}; collision: {', '.join(rep['collision']) or '-'}")
+    models = rep["models"]
+    for m in models:
+        print(f"  {m['name']} ({m['collection']}): visual {', '.join(m['visual']) or '-'}; "
+              f"collision {', '.join(m['collision']) or '-'}; empties {', '.join(m['empties']) or '-'}")
     for w in rep["warnings"]:
         print(f"  warning: {w}")
     if rep["placeholders"]:
         print(f"  placeholder diffuse image added for: {', '.join(rep['placeholders'])}")
-    unknown = sorted(set(rep["materials"]) - known_materials(mats))
+    used = {mat for m in models for mat in m["materials"]}
+    unknown = sorted(used - known_materials(mats))
     if unknown:
         rep["errors"].append(f"not in the Mod SDK material library ({mats}): {', '.join(unknown)}; "
                              "name Blender materials after vanilla SE materials")
+    if any(m["lods"] for m in models) and models_rel(out) is None:
+        rep["errors"].append(f"{out} is not under a Models/ folder; LOD references would not resolve in game")
     if rep["errors"]:
         raise Fail("; ".join(rep["errors"]))
-    if not fbx.is_file():
-        raise Fail(f"no FBX written; output in {work / 'blender.log'}")
+    for m in models:
+        if not (src / f"{m['name']}.fbx").is_file():
+            raise Fail(f"no FBX written for {m['name']}; output in {work / 'blender.log'}")
 
-    if rep["collision"]:
-        print("2/4 FBXImporter")
-        run(["wine", str(CACHE / "FBXImporter.exe"), winpath(hkt_fbx), winpath(hkt)], hk, work / "fbximporter.log",
-            env)
-        if not hkt.is_file():
-            raise Fail(f"FBXImporter wrote no .hkt; output in {work / 'fbximporter.log'}")
-        print("3/4 Havok filter manager")
-        out_text = run(["wine", str(prefix / HAVOK_FILTER), "-t", "-s", winpath(CACHE / "default.hko"),
-                        "-p", winpath(hkt), winpath(hkt)], hk, work / "filter.log", env, ok_codes=(0, 1))
-        m = re.search(r"Created (\d+) rigid bod\w*", out_text)
-        if not m or m.group(1) == "0":
-            raise Fail(f"Havok created no rigid bodies; output in {work / 'filter.log'}")
-        print(f"  {m.group(0)}")
-        shutil.copyfile(hkt, src / f"{name}.hkt")  # MwmBuilder embeds <Name>.hkt from next to the FBX
+    with_collision = [m for m in models if m["collision"]]
+    if with_collision:
+        for m in with_collision:
+            n = m["name"]
+            hkt_fbx, hkt = hk / f"{n}.hkt.fbx", hk / f"{n}.hkt"
+            print(f"2/4 FBXImporter: {n}")
+            run(["wine", str(CACHE / "FBXImporter.exe"), winpath(hkt_fbx), winpath(hkt)], hk,
+                work / f"fbximporter_{n}.log", env)
+            if not hkt.is_file():
+                raise Fail(f"FBXImporter wrote no .hkt; output in {work / f'fbximporter_{n}.log'}")
+            print(f"3/4 Havok filter manager: {n}")
+            out_text = run(["wine", str(prefix / HAVOK_FILTER), "-t", "-s", winpath(CACHE / "default.hko"),
+                            "-p", winpath(hkt), winpath(hkt)], hk, work / f"filter_{n}.log", env, ok_codes=(0, 1))
+            found = re.search(r"Created (\d+) rigid bod\w*", out_text)
+            if not found or found.group(1) == "0":
+                raise Fail(f"Havok created no rigid bodies; output in {work / f'filter_{n}.log'}")
+            print(f"  {found.group(0)}")
+            shutil.copyfile(hkt, src / f"{n}.hkt")  # MwmBuilder embeds <Name>.hkt from next to the FBX
+        main_hkt = src / f"{name}.hkt"
+        for m in models:
+            # A build stage without its own collision gets the main model's, as SEUT does (export_mwm).
+            if m["bs"] and not m["lod"] and not m["collision"] and main_hkt.is_file():
+                shutil.copyfile(main_hkt, src / f"{m['name']}.hkt")
+                print(f"  {m['name']}: no collision objects, uses {name}'s collision")
     else:
         print("2/4, 3/4 skipped: no collision objects (the model will have no collision)")
 
     print("4/4 MwmBuilder")
-    write_xml(src / f"{name}.xml", name, rep["materials"])
-    out_text = run(["wine", str(MWMBUILDER_DIR / "MwmBuilder.exe"), "/f", f"/s:{winpath(src)}", f"/m:{name}.fbx",
+    for m in models:
+        lods = [(d, "\\".join(rel + [f"{m['name']}_LOD{i}"])) for i, d in enumerate(m["lods"], 1)]
+        write_xml(src / f"{m['name']}.xml", m["name"], m["materials"], lods)
+    out_text = run(["wine", str(MWMBUILDER_DIR / "MwmBuilder.exe"), "/f", f"/s:{winpath(src)}", f"/m:{name}*.fbx",
                     f"/o:{winpath(work / 'out')}", f"/x:{winpath(mats)}"], src, work / "mwmbuilder.log", env)
     for line in out_text.splitlines():
-        if re.search(r"not found|error|exception", line, re.I):
+        if re.search(r"not found|error|exception|warning", line, re.I) and "MESA-EGL" not in line:
             print(f"  mwmbuilder: {line.strip()}")
-    mwm = src / f"{name}.mwm"
-    if not mwm.is_file():
-        raise Fail(f"MwmBuilder wrote no .mwm; output in {work / 'mwmbuilder.log'}")
+    built = []
+    for m in models:
+        mwm = src / f"{m['name']}.mwm"
+        if not mwm.is_file():
+            raise Fail(f"MwmBuilder wrote no {mwm.name}; output in {work / 'mwmbuilder.log'}")
+        built.append(mwm)
     out.mkdir(parents=True, exist_ok=True)
-    dest = out / mwm.name
-    shutil.copyfile(mwm, dest)
-    return dest
+    written = []
+    for mwm in built:
+        shutil.copyfile(mwm, out / mwm.name)
+        written.append(out / mwm.name)
+    stages = sum(1 for m in models if m["bs"] and not m["lod"])
+    if stages:
+        print("build stages for the block definition:\n" + build_progress_snippet(rel, name, stages))
+    return written
 
 
 def main() -> int:
@@ -343,6 +520,8 @@ def main() -> int:
     ap.add_argument("blend", nargs="?", type=Path, help="the .blend to build")
     ap.add_argument("--out", type=Path, help="folder for the .mwm (inside the mod's Models/)")
     ap.add_argument("--name", help="model name, i.e. the .mwm file name (default: the .blend's name)")
+    ap.add_argument("--subpart", action="store_true",
+                    help="the .blend is a subpart model (exported with forward -Z, as SEUT does for subparts)")
     ap.add_argument("--keep", action="store_true", help="keep the work folder with the FBX, XML, .hkt and logs")
     ap.add_argument("--check", action="store_true", help="only report which prerequisites are present")
     a = ap.parse_args()
@@ -363,7 +542,7 @@ def main() -> int:
     name = a.name or a.blend.stem
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
         ap.error(f"model name {name!r}: use letters, digits, _ . - only")
-    if "models" not in (p.lower() for p in a.out.resolve().parts):
+    if models_rel(a.out) is None:
         print(f"warning: {a.out} is not under a Models/ folder; the game expects .mwm files there", file=sys.stderr)
 
     try:
@@ -373,11 +552,12 @@ def main() -> int:
         return 2
     work = Path(tempfile.mkdtemp(prefix=f"mwm_build_{name}_"))
     try:
-        dest = build(a.blend.resolve(), name, a.out, work)
+        written = build(a.blend.resolve(), name, a.out, work, a.subpart)
     except Fail as e:
         print(f"FAILED: {e}\nwork folder kept: {work}", file=sys.stderr)
         return 1
-    print(f"wrote {dest}")
+    for dest in written:
+        print(f"wrote {dest}")
     if a.keep:
         print(f"work folder: {work}")
     else:

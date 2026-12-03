@@ -46,18 +46,22 @@ in-game check) is what breaks later. Each step links the KB file that explains i
 ## Build a model on Linux
 
 The Wine route of [model-pipeline.md](model-pipeline.md#route-b-wine-on-linux-experimental), wrapped in
-`tools/mwm_build.py` (verified here: a 2.5 m cube, and an off-centre L-shape with two box colliders, and rotated and parented colliders, all with collision in place
-in game).
+`tools/mwm_build.py` (verified here in game: a 2.5 m cube, an off-centre L-shape, rotated and parented colliders, and
+a block with a LOD, three build stages and a subpart).
 
 1. Once per PC: the Wine prefix with Wine Mono and Havok Content Tools 2013
    ([model-pipeline.md](model-pipeline.md#collision-under-wine)), a native Blender, the Mod SDK. Check with
    `python3 tools/mwm_build.py --check`.
 2. In Blender (`.blend` in `art/`, 1 unit = 1 m): visual meshes with materials named after vanilla SE materials;
    collision as separate meshes with a rigid body (Physics tab: shape Box/Convex Hull/…, at most 10); they may be
-   moved, rotated, scaled or parented freely.
+   moved, rotated, scaled or parented freely. For LODs and build stages put each model in a top-level collection
+   `Main`, `LOD1` (custom property `lod_distance`), `BS1`, `BS1 LOD1`, …; a subpart is an empty `subpart_<X>` with a
+   text custom property `file` = the subpart's model name, and the subpart is built from its own `.blend` with
+   `--subpart` into the same folder (the tool's docstring has the details).
 3. `python3 tools/mwm_build.py art/<X>.blend --name <SubtypeId> --out <Project>/Content/Models/<…>`. On failure
    it keeps the work folder with every step's log.
-4. Point the block's `<Model>` at the `.mwm` and finish the definition: steps 3–5 of
+4. Point the block's `<Model>` at the `.mwm` (and paste the `<BuildProgressModels>` the tool prints, if there are
+   build stages) and finish the definition: steps 3–5 of
    [Add a block with a custom model](#add-a-block-with-a-custom-model).
 
 ## Rebalance a vanilla definition
