@@ -23,7 +23,11 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 ## Next
 
 1. A `tools/` helper that runs the four model steps (Blender export, FBXImporter, filter manager, MwmBuilder) for
-   a `.blend`, and a procedure in `kb/procedures.md` for the Linux route.
+   a `.blend`, and a procedure in `kb/procedures.md` for the Linux route. Everything it needs is in
+   `kb/model-pipeline.md`; the session's scratch scripts are gone. Inputs on this PC: Havok and Wine Mono are
+   installed in `~/.local/share/se-modding/wine`; MwmBuilder (`stolliemods/MWMBuilder` release zip) and
+   `FBXImporter.exe` (SEUT's git repo, `tools/`) were only downloaded to the scratchpad, so the helper must fetch
+   them (e.g. into the git-ignored `tools/.cache/`).
 2. `se_log.py`: also read the `VRageRender-DirectX11_*.log` (missing textures).
 3. A Wine-made `.xwm` sound in game.
 4. SEUT itself on native Blender (Route B1 in `kb/model-pipeline.md`).
