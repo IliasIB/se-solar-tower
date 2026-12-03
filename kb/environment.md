@@ -56,7 +56,7 @@ Use them for a second Steam library, a Windows machine, or a dedicated server.
 | Editing `.sbc`, `.cs` | yes | any editor; VS Code or Rider with the schema and MDK2 ([tools.md](tools.md)) |
 | Building and deploying C# mods and PB scripts | yes | MDK2 via `dotnet build`, .NET SDK 9 or 10 (Fedora: `sudo dnf install dotnet-sdk-10.0`) |
 | Checking a mod's content | yes | `tools/check_mod.py` (+ `xmllint` for schema validation) |
-| Decompiling the game to read its code | yes | `ilspycmd` (.NET global tool) on `Bin64/*.dll` |
+| Decompiling the game to read its code | yes | `ilspycmd` (.NET global tool) on `Bin64/*.dll`. ilspycmd 9.1 targets .NET 8; with only the .NET 9 runtime installed it refuses to start until `DOTNET_ROLL_FORWARD=Major` is set (verified here) |
 | Official tools (`texconv`, `xWMAEncode`, `MwmBuilder`, `SEIconStudio`, VRageEditor) | through Wine | `texconv`, `xWMAEncode`, MwmBuilder (on Wine Mono) and Havok's collision tools run under Wine and their output loads in game (verified); SEIconStudio and VRageEditor not tried. See [model-pipeline.md](model-pipeline.md) |
 | SEUT (Blender add-on for models) | not supported | Its author closed Linux support as *wontfix*. See [model-pipeline.md](model-pipeline.md) |
 | Publishing | yes | from inside the game (Proton); no Linux CLI ([publishing.md](publishing.md)) |

@@ -157,9 +157,24 @@ def export(objs, path, havok):
         o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=path, use_custom_props=havok, bake_space_transform=havok, **common)
 
+def bake_world_into_mesh(objs):
+    # The game keeps only the shapes of a .hkt and drops each rigid body's transform (MyModel loads it with
+    # HkShapeLoader.LoadShapesListFromBuffer), so every offset and rotation must be in the vertices
+    # (kb/model-pipeline.md#collision-under-wine). Each object goes to the origin with its world transform baked
+    # into a copy of its mesh; bake_space_transform then puts the vertices into SE axes.
+    from mathutils import Matrix
+    world = {o.name: o.matrix_world.copy() for o in objs}
+    for o in objs:
+        o.parent = None
+        o.data = o.data.copy()
+        o.data.transform(world[o.name])
+        o.matrix_world = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+
 if not report["errors"]:
     export(visual, a["fbx"], False)
     if collision:
+        bake_world_into_mesh(collision)
         export(collision, a["hkt_fbx"], True)
 with open(a["report"], "w") as f:
     json.dump(report, f)

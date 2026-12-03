@@ -46,7 +46,7 @@ in-game check) is what breaks later. Each step links the KB file that explains i
 ## Build a model on Linux
 
 The Wine route of [model-pipeline.md](model-pipeline.md#route-b-wine-on-linux-experimental), wrapped in
-`tools/mwm_build.py` (verified here on a 2.5 m cube: the `.mwm` has the material, its textures and the `.hkt`; not yet loaded in game).
+`tools/mwm_build.py` (verified here: a 2.5 m cube, and an off-centre L-shape with two box colliders that loads in game with its collision in place).
 
 1. Once per PC: the Wine prefix with Wine Mono and Havok Content Tools 2013
    ([model-pipeline.md](model-pipeline.md#collision-under-wine)), a native Blender, the Mod SDK. Check with

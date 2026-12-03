@@ -141,6 +141,19 @@ All three run under Wine without SEUT (verified here: Wine 11.22, Havok Content 
    custom properties and `use_custom_props=True` is passed. Without them the filter reports
    `No rigid bodies created`; with them, `Created 1 rigid bodies`. Without `extraRadius` it warns that the
    calculated extra radius is 0.
+   **Transforms**: the game keeps only the *shapes* of a `.hkt` and drops each rigid body's transform:
+   `MyModel` loads it with `HkShapeLoader.LoadShapesListFromBuffer` into a `List<HkShape>` (decompiled
+   `VRage.Game.dll`). So a collision object's position and rotation must end up inside its shape. SEUT exports
+   the collision FBX with `bake_space_transform=True` and the visual FBX without
+   (`export/seut_export_utils.py`, `export_to_fbxfile`). With Blender's stock exporter (5.2) that alone breaks
+   anything off-centre: it bakes only the axis swap into the vertices and keeps the object's offset in the
+   node transform, which the game ignores. Two off-centre boxes then show up crossed at the block centre
+   (verified here in game with F11 physics primitives, and in the `.hkt` written as XML by setting
+   `xmlFormat` to `true` in the `.hko`). Baking each collision object's world transform into its mesh and
+   leaving the object at the origin fixes it: the filter wraps each offset box in an `hkpConvexTranslateShape`
+   or `hkpConvexTransformShape` in SE axes (verified here: in the XML `.hkt`, and in game on an off-centre
+   L-shape with F11 physics primitives and by walking on it; `tools/mwm_build.py` does this). FBXImporter's raw
+   output is already an XML tagfile.
 2. **FBXImporter**: `FBXImporter.exe <Name>.hkt.fbx <Name>.hkt`, shipped in SEUT's `tools/` folder (in its git
    repository). It needs no extra runtime, has Havok 2013.1 built in, and prints harmless `MESA-EGL` and
    `Flushing denormals` warnings. The output lands in the output path's folder.
