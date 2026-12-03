@@ -3,8 +3,8 @@
 The standard way to make a model is Blender with the **SEUT** add-on
 ([wiki: SEUT](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities)), which drives the
 Windows tools that build `.mwm` files. **None of that pipeline is supported on Linux.** This page has the supported
-(Windows) route and an experimental Wine route. On this machine `texconv`, `xWMAEncode` and MwmBuilder run under Wine;
-the SEUT pipeline itself and Havok collision have not been tried, and no Wine-built model has been loaded in game.
+(Windows) route and an experimental Wine route. On this machine `texconv`, `xWMAEncode`, MwmBuilder and the Havok collision
+tools run under Wine; SEUT itself has not been tried, and no Wine-built model has been loaded in game.
 
 ## Why Linux is a problem
 
@@ -60,8 +60,8 @@ Practical notes for any Wine attempt:
   `wine-mono-11.3.0-x86.msi` (the version string is in `appwiz.cpl`), from
   `https://dl.winehq.org/wine/wine-mono/11.3.0/`, installed with `wine msiexec /i wine-mono-11.3.0-x86.msi /qn`
   (verified here; it lands in `drive_c/windows/mono/`). The heavy option is `winetricks dotnet48`.
-- MwmBuilder 0.3.3 **runs on Wine Mono and writes meshes with materials** (verified here with a one-material
-  cube; see [MwmBuilder without SEUT](#mwmbuilder-without-seut)). `winetricks dotnet48` is not needed for it.
+- MwmBuilder 0.3.3 **runs on Wine Mono and writes meshes with materials and collision** (verified here with a
+  one-material cube; see [MwmBuilder without SEUT](#mwmbuilder-without-seut)). `winetricks dotnet48` is not needed.
 - SEUT downloads MwmBuilder from the `cstahlhut/MWMBuilder` GitHub releases (SEUT source:
   `utils/seut_repositories.py`); the repo redirects to `stolliemods/MWMBuilder`, latest release `v0.3.3`
   (`StollieMWMBuilder_0.3.3.zip`, checked 2026-12-03). It calls it as
@@ -74,6 +74,9 @@ Practical notes for any Wine attempt:
   `flatpak run --filesystem=<dir> org.blender.Blender -b --factory-startup --python <dir>/script.py -- <args>`.
   The flatpak has a private `/tmp` and its own working folder, so give absolute paths and share the folder with
   `--filesystem` (verified here, Blender 5.2: the stock `bpy.ops.export_scene.fbx` wrote a binary FBX).
+  With a native Blender it is simply `blender -b --factory-startup --python script.py -- <args>` (verified here,
+  Fedora's Blender 5.2.4). That build logs an OpenColorIO error at start-up (its `config.ocio` is version 2.5,
+  the system OpenColorIO library 2.4.2); FBX export is unaffected, colour management in renders not checked.
 - MwmBuilder's `/x:` materials library for vanilla materials is the Mod SDK's
   `OriginalContent/Materials` folder (`Materials.xml` and the per-category files); a model's XML names a vanilla
   material with `<MaterialRef Name="…"/>` (SEUT source: `export/seut_export_utils.py`, `export_xml`).
@@ -110,19 +113,37 @@ Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model st
   (`0xdccc3c78`). The game ignores it: `m_MaterialHash` is read in `MyMeshPartInfo.Import` (`VRage.Render.dll`)
   and used nowhere else in `Bin64` (verified here by decompiling and by `grep -la m_MaterialHash Bin64/*`;
   game build 26815036).
-- **Collision**: no Havok step was run, so the `.mwm` has no collision shape. SEUT makes the `.hkt` in three steps
-  (SEUT source: `export/seut_ot_export.py`, `export/havok/seut_havok_hkt.py`): export the collision collection
-  (at most 10 objects, each a Blender rigid body, no unapplied modifiers, no `COMPOUND` shape) with SEUT's custom
-  FBX exporter, which writes the rigid-body shape into the FBX, as `<name>.hkt.fbx`; run
-  `FBXImporter.exe <name>.hkt.fbx <name>.hkt` (shipped in SEUT's `tools/` folder); then
-  `hctStandAloneFilterManager.exe -t -s <options>.hko -p <name>.hkt <name>.hkt` with SEUT's `default.hko` filter
-  set, accepting exit codes 0 and 1. The SEUT wiki links Havok Content Tools 2013 (x64) only as a Google Drive file,
-  not a vendor download ([wiki: SEUT, Downloads](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities)).
-  Under Wine, `FBXImporter.exe` runs in the framework's prefix with no extra runtime and writes the intermediate
-  `.hkt` (verified here on the stock-exported cube; it reports Havok build 2013.1.0-r1 and prints harmless
-  `MESA-EGL` and `Flushing denormals` warnings). Give it Wine `Z:\…` paths; the output lands in the output path's
-  folder. Whether that `.hkt` holds a collision shape without SEUT's exporter, and the filter-manager step, are not
-  verified.
+- **Collision** goes in as `<Name>.hkt` next to `<Name>.fbx`: MwmBuilder embeds it if it exists
+  (decompiled `ProgramContext.ReadExternalFile`; verified here: the 8.7 kB `.hkt` appeared byte for byte in the
+  `.mwm`). Without it the model has no collision shape. See [Collision under Wine](#collision-under-wine).
+
+## Collision under Wine
+
+SEUT makes the `.hkt` in three steps (SEUT source: `export/seut_ot_export.py`, `export/havok/seut_havok_hkt.py`).
+All three run under Wine without SEUT (verified here: Wine 11.22, Havok Content Tools 2013.1, a 2.5 m box):
+
+1. **Collision FBX** `<Name>.hkt.fbx`: the collision objects (at most 10, no unapplied modifiers, no `COMPOUND`
+   shape). SEUT's custom FBX exporter writes six properties on each Blender rigid body: `hkTypeRigidBody` =
+   `hkRigidBody`, `mass`, `friction`, `restitution`, `hkTypeShape` = `hkShape`, `shapeType` (`Box`, `Sphere`,
+   `Cylinder`, `Capsule`, `Hull`, `Mesh`), and `extraRadius` when the collision margin is on
+   (`export/seut_custom_fbx_exporter.py`). **Blender's stock exporter does the same** when the object has these as
+   custom properties and `use_custom_props=True` is passed. Without them the filter reports
+   `No rigid bodies created`; with them, `Created 1 rigid bodies`. Without `extraRadius` it warns that the
+   calculated extra radius is 0.
+2. **FBXImporter**: `FBXImporter.exe <Name>.hkt.fbx <Name>.hkt`, shipped in SEUT's `tools/` folder (in its git
+   repository). It needs no extra runtime, has Havok 2013.1 built in, and prints harmless `MESA-EGL` and
+   `Flushing denormals` warnings. The output lands in the output path's folder.
+3. **Filter manager**: `hctStandAloneFilterManager.exe -t -s <options>.hko -p <Name>.hkt <Name>.hkt` with SEUT's
+   `export/havok/default.hko` (rigid bodies, prune types, write tagfile). SEUT accepts exit codes 0 and 1.
+
+Installing Havok Content Tools 2013 (x64) in the framework's prefix: the SEUT wiki links it, and the VC++ 2012
+x86 redistributable, only as Google Drive files, not vendor downloads
+([wiki: SEUT, Downloads](https://spaceengineers.wiki.gg/wiki/Modding/Tools/Space_Engineers_Utilities)). The Havok
+file is an NSIS installer: `wine HavokContentTools_2013-1-0_20130717_64Bit_PcXs.exe /S` installs to
+`C:\Program Files\Havok\HavokContentTools\` (verified here). Even with `/S` it shows two popups; dismiss both:
+a warning that no Maya module file could be created (the Maya plugin, not used) and a DirectX error from the
+bundled `dxwebsetup.exe` (the web installer fails under Wine; the filter manager runs without it). VC++ 2012 was
+installed first (`vcredist_x86.exe /install /quiet /norestart`); whether Havok needs it is not verified.
 
 ## Textures and audio without SEUT
 

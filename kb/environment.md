@@ -63,5 +63,5 @@ Use them for a second Steam library, a Windows machine, or a dedicated server.
 
 Installed on this machine (checked 2026-12-03): git, gh, Python 3.15, xmllint (libxml2 2.15), Wine 11.22 staging
 (runs from the agent's shell), winetricks, protontricks, .NET SDK 9.0.124 with the MDK2 templates, the Mod SDK,
-Blender 5.2 as a flatpak (`org.blender.Blender`). `ilspycmd` 9.1 ([tools.md](tools.md#building-and-code)), Wine Mono 11.3.0 in the
-framework's Wine prefix. Not installed: native Blender.
+Blender 5.2.4 from Fedora's repository (`/usr/bin/blender`), `ilspycmd` 9.1
+([tools.md](tools.md#building-and-code)), Wine Mono 11.3.0 in the framework's Wine prefix.
