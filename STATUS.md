@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 (MwmBuilder writes materials under Wine Mono)
+**Last updated:** 2026-12-03 (SEUT's FBXImporter runs under Wine)
 
 This is the framework repo's own status. A mod copy gets a fresh one from `templates/copy/STATUS.md`.
 
@@ -17,12 +17,14 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 | C# templates | ✅ compile, load and unload in game without errors; behaviour of the error path not exercised | [templates/](templates/README.md) |
 | MDK2 build and deploy on Linux | ✅ mod and PB script build, deploy into the Proton prefix and load in game (.NET SDK 9) | [kb/mod-structure.md](kb/mod-structure.md) |
 | Texture/audio tools under Wine | ✅ `texconv`, `xWMAEncode` run in a fresh prefix; outputs not loaded in game | [kb/model-pipeline.md](kb/model-pipeline.md#textures-and-audio-without-seut) |
-| Model pipeline (SEUT) on Linux | 🟡 MwmBuilder builds a `.mwm` with materials under Wine Mono; no collision (Havok not tried); not loaded in game; flatpak Blender cannot reach Wine | [kb/model-pipeline.md](kb/model-pipeline.md) |
+| Model pipeline (SEUT) on Linux | 🟡 MwmBuilder builds a `.mwm` with materials under Wine Mono; FBXImporter (collision step 2 of 3) runs; Havok filter manager not installed; not loaded in game; flatpak Blender cannot reach Wine | [kb/model-pipeline.md](kb/model-pipeline.md) |
 | CI (`.github/workflows/check.yml`) | ✅ passes on GitHub Actions | |
 
 ## Next
 
-1. Havok collision under Wine (`hctStandAloneFilterManager.exe`), or a collision-less test block.
+1. Havok collision under Wine: install Havok Content Tools 2013 (x64) in the framework prefix (the user's call:
+   the wiki links only a Google Drive copy), run the filter manager on FBXImporter's `.hkt`; a rigid-body shape in
+   the FBX needs SEUT's exporter.
 2. Load the Wine-built cube in game as a block model, together with a texture and a sound made under Wine.
 3. Native Blender + SEUT (Route B1 in `kb/model-pipeline.md`).
 
