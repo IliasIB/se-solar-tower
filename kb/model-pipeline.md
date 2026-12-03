@@ -152,8 +152,12 @@ All three run under Wine without SEUT (verified here: Wine 11.22, Havok Content 
    `xmlFormat` to `true` in the `.hko`). Baking each collision object's world transform into its mesh and
    leaving the object at the origin fixes it: the filter wraps each offset box in an `hkpConvexTranslateShape`
    or `hkpConvexTransformShape` in SE axes (verified here: in the XML `.hkt`, and in game on an off-centre
-   L-shape with F11 physics primitives and by walking on it; `tools/mwm_build.py` does this). FBXImporter's raw
-   output is already an XML tagfile.
+   L-shape with F11 physics primitives and by walking on it; `tools/mwm_build.py` does this). Baking world
+   transforms also covers rotated and parented collision objects: a rotated Box collider stays an oriented box
+   (an `hkpBoxShape` with the true half-extents in an `hkpConvexTransformShape` carrying the rotation), not an
+   axis-aligned box around it (verified here: a box turned 45° about up, a box tilted 30° parented to a turned
+   convex hull with unapplied scale; right in the XML `.hkt` and in game with F11 physics primitives).
+   FBXImporter's raw output is already an XML tagfile.
 2. **FBXImporter**: `FBXImporter.exe <Name>.hkt.fbx <Name>.hkt`, shipped in SEUT's `tools/` folder (in its git
    repository). It needs no extra runtime, has Havok 2013.1 built in, and prints harmless `MESA-EGL` and
    `Flushing denormals` warnings. The output lands in the output path's folder.
