@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-03 (`mwm_build.py` model helper)
+**Last updated:** 2026-12-03 (`mwm_build.py` collision fix, verified in game)
 
 This is the framework repo's own status. A mod copy gets a fresh one from `templates/copy/STATUS.md`.
 
@@ -17,14 +17,12 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 | C# templates | ✅ compile, load and unload in game without errors; behaviour of the error path not exercised | [templates/](templates/README.md) |
 | MDK2 build and deploy on Linux | ✅ mod and PB script build, deploy into the Proton prefix and load in game (.NET SDK 9) | [kb/mod-structure.md](kb/mod-structure.md) |
 | Texture/audio tools under Wine | ✅ `texconv` icon shows in game; `xWMAEncode` runs, its `.xwm` not tried in game | [kb/model-pipeline.md](kb/model-pipeline.md#textures-and-audio-without-seut) |
-| Model pipeline on Linux (without SEUT) | ✅ Blender → FBXImporter → Havok filter → MwmBuilder under Wine; the block loads in game with material and collision. `tools/mwm_build.py` runs all four on a `.blend` (tested on a cube, its output not yet in game). SEUT itself not tried | [kb/model-pipeline.md](kb/model-pipeline.md#mwmbuilder-without-seut) |
+| Model pipeline on Linux (without SEUT) | ✅ Blender → FBXImporter → Havok filter → MwmBuilder under Wine; the block loads in game with material and collision. `tools/mwm_build.py` runs all four on a `.blend`; its off-centre L-shape loads in game with collision in place. SEUT itself not tried | [kb/model-pipeline.md](kb/model-pipeline.md#mwmbuilder-without-seut) |
 | CI (`.github/workflows/check.yml`) | ✅ passes on GitHub Actions | |
 
 ## Next
 
-1. Load a `mwm_build.py` model in game, ideally an asymmetric one (an L-shape off-centre) to check that the
-   collision lines up: the helper exports collision with `bake_space_transform=True` like SEUT; whether the earlier
-   hand-built cube did is not recorded.
+1. `mwm_build.py`: rotated and parented collision objects in game; then LODs, build stages, subparts.
 2. `se_log.py`: also read the `VRageRender-DirectX11_*.log` (missing textures).
 3. A Wine-made `.xwm` sound in game.
 4. SEUT itself on native Blender (Route B1 in `kb/model-pipeline.md`).
@@ -36,5 +34,5 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 - The Wine statements in `kb/model-pipeline.md` still marked "not verified" (SEUT; whether Havok needs VC++ 2012).
 - That the game plays a `.xwm` made by `xWMAEncode` under Wine.
 - `se_log.py` on a log with mod errors and stack traces.
-- `mwm_build.py` output in game; collision orientation with `bake_space_transform=True`; LODs, build stages,
+- `mwm_build.py` with rotated or parented collision objects; LODs, build stages,
   subparts and custom materials are not handled by it at all.
