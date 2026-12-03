@@ -1,0 +1,52 @@
+name: check
+
+# Runs without the game: no Space Engineers install, no .NET build (MDK2 needs the game's Bin64 to compile).
+# Builds and in-game tests happen in a session on a machine with the game.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Markdown links resolve
+        run: python3 tools/check_links.py
+
+      - name: Python syntax
+        run: python3 -m compileall -q tools
+
+      - name: Tools start
+        run: |
+          for t in se_paths sbc_find check_mod se_log new_project framework_sync check_links; do
+            python3 tools/$t.py --help >/dev/null
+          done
+
+      - name: SBC templates are valid
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils >/dev/null
+          python3 tools/check_mod.py --loose --schema templates/sbc
+
+      - name: Mod projects lint clean (if any)
+        run: python3 tools/check_mod.py
+
+      - name: Shell scripts
+        run: |
+          sudo apt-get install -y -qq shellcheck >/dev/null
+          shellcheck --severity=warning --shell=sh .claude/hooks/guard.sh tools/test_guard.sh
+
+      - name: Guard hook blocks what it must
+        run: sh tools/test_guard.sh
+
+      - name: Nothing machine-specific tracked
+        run: |
+          fail=0
+          for f in $(git ls-files '*mdk.local.ini' 'tools/.cache/*' '*/bin/*' '*/obj/*'); do
+            echo "tracked but should be ignored: $f"; fail=1
+          done
+          exit $fail

@@ -1,0 +1,71 @@
+# Assets: models, textures, sounds
+
+Assets are `.mwm` models, `.dds`/`.png` textures and `.wav`/`.xwm` sounds. `.sbc` and `.cs` are not assets. Main
+source: [wiki: Assets](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Assets). Getting a model out of
+Blender is in [model-pipeline.md](model-pipeline.md).
+
+## How assets are referenced
+
+- **Nothing loads on its own.** An asset is used only when a definition, a model or a script references it. Placing
+  a file at the same relative path as a vanilla asset does **not** replace it.
+- Paths in `.sbc` are **relative to the mod root**, falling back to the game's `Content/` if the file is not in
+  the mod. A path found in neither shows an error in the F11 debug menu.
+- **Models** are referenced from `.sbc` (`<Model>Models\Cubes\Large\antenna.mwm</Model>`). LODs and subparts
+  (`subpart_*` empties) are referenced *by the model*, root-relative: renaming or moving those files breaks them.
+- **Model textures** are stored as root-relative paths inside the `.mwm`, again mod first, then game.
+- **Other textures** (icons, voxel materials, LCD textures, transparent materials) are referenced from `.sbc`.
+- **Sounds** are referenced only by `Audio` definitions; everything else uses the audio definition's subtype.
+  Mod sound paths start at the mod root, but game sound paths start in `Content/Audio`, so referencing a vanilla
+  sound is awkward: for `.wav`, drop the extension (`<Start>ARC\WEP\ArcWepRifleShotStart3d_01</Start>`); `.xwm`
+  files must be copied into the mod.
+- Another mod's assets: prefix `..\<workshopId>\` ([mod-structure.md](mod-structure.md#load-order-and-dependencies)).
+- All game assets may be used in mods; **DLC assets need the DLC flag** ([publishing.md](publishing.md#dlc-content)).
+
+## Models (`.mwm`)
+
+([wiki: Models](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Models), [ModelXML](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Models/ModelXML))
+
+- An `.mwm` packs a `.fbx` (mesh, UVs, material names, empties/dummies, animation), a `.hkt` (Havok collision) and
+  an `.xml` (material → texture links, LODs) into a binary format. It **cannot be converted back** to `.fbx`:
+  keep the sources (in the copy's `art/`). Vanilla sources are in the Mod SDK.
+- `.mwm` files must sit under a folder named `Models` ([mod-structure.md](mod-structure.md)).
+- Prefer the game's tiled materials and decals over custom textures: less VRAM, consistent look.
+- Model changes to empties/dummies, collisions and animations need a **full game restart** ([testing.md](testing.md)).
+
+## Textures
+
+([wiki: Assets](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Assets#Creating_Textures),
+[Materials](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Materials))
+
+Model materials use up to four textures, named by suffix:
+
+| Suffix | Channels | Format |
+|---|---|---|
+| `_cm` ColorMetal | RGB colour, A metalness | `BC7_UNORM_SRGB` |
+| `_ng` NormalGloss | RGB normal map, A gloss (inverse roughness) | `BC7_UNORM` |
+| `_add` Extensions | R ambient occlusion (white = none), G emissive, B unused, A paintability | `BC7_UNORM_SRGB` |
+| `_alphamask` | grey > 50 % visible, else invisible (no translucency) | `BC4_UNORM` |
+
+- Model textures: power-of-two sizes (4 to 8192, width and height independent), mipmaps recommended.
+- Voxel textures: exactly 2048×2048, all mipmaps, `_cm`/`_add` `BC7_UNORM_SRGB`, `_ng` `BC7_UNORM`, or they render pink.
+  Max 128 visible voxel materials in total; vanilla uses about half.
+- BC7 is not readable by many programs, Blender included. SEUT converts game textures for Blender.
+- Conversion tool: the game's `texconv.exe`. Commands per texture type are on the
+  [Materials](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Materials) page, e.g. `_cm`:
+  `texconv <in> -ft DDS -f BC7_UNORM_SRGB -sepalpha -sRGB -y -o <outdir>`. On Linux this needs Wine, not verified
+  ([model-pipeline.md](model-pipeline.md#textures-and-audio-without-seut)).
+- Icons and LCD textures may be `.dds` or `.png`. A texture changed while the game runs can be reloaded from the
+  F11 debug menu (Reload Textures) without reloading the world.
+
+## Sounds
+
+([wiki: Assets](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Assets#Creating_Sounds))
+
+- Standard format: **44,100 Hz, 16-bit, mono**. Sounds played in 3D space (blocks, sound block, jukebox) **must be
+  mono**; 2D/HUD sounds may be stereo.
+- `.wav` or `.xwm`. `.xwm` is compressed but can carry dead space at the end, so loops use `.wav`.
+- Convert `.wav` ↔ `.xwm` only with the game's own `xWMAEncode.exe`; copies from other games cause problems.
+- Every sound needs an `Audio` definition ([wiki](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC/Audio_Definition));
+  start from `templates/sbc/Audio.sbc`.
+- On Linux, `.wav` can be prepared natively (e.g. `ffmpeg -i in.flac -ac 1 -ar 44100 -sample_fmt s16 out.wav`);
+  this needs no game tool.

@@ -1,0 +1,30 @@
+# MDK2: machine-specific paths (written by tools/new_project.py) and build output
+mdk.local.ini
+*.mdk.local.ini
+bin/
+obj/
+.vs/
+.idea/
+*.user
+
+# Tool caches (the downloaded SBC schema)
+tools/.cache/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Blender backups and scratch
+*.blend1
+*.bak
+*.orig
+*.tmp
+scratch/
+
+# Local Claude settings
+.claude/settings.local.json
+
+# OS cruft
+.DS_Store
+Thumbs.db

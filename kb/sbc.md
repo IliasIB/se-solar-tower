@@ -1,0 +1,116 @@
+# SBC definitions
+
+`.sbc` files are XML that define nearly all of the game's content. Main source:
+[wiki: SBC things to know](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC). Per-definition element docs
+are on the wiki's [Modding Reference](https://spaceengineers.wiki.gg/wiki/Modding/Reference#SBC_Modding_Reference),
+and the same docs show in your editor through the XSD schema ([tools.md](tools.md#sbc-and-content)).
+
+## File rules
+
+- The extension must be **lower-case `.sbc`**. `.SBC` or `.Sbc` is silently ignored.
+- Every `.sbc` under the mod's `Data/` is loaded, recursively. File names and folders are free.
+- Root element `<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">`,
+  then **list elements** (`<CubeBlocks>`, `<PhysicalItems>`, `<Blueprints>`, …) holding the definitions.
+- **Do not open the same list element twice in one file**: the second replaces the first
+  (warning in the wiki's example). `tools/check_mod.py` checks this.
+- Attributes and elements are not interchangeable, and case matters. Some vectors are attributes (`<X x=".." />`,
+  `SerializableVector3`), others child elements (`Vector3`); copy the form vanilla uses.
+- Files with a `B5` suffix (`.sbcB5`, `.sbsB5`) are binary caches the game generates for prefabs, saves and
+  blueprints. After editing such an `.sbc`, delete its cache or the game keeps reading the old one.
+- Never edit the game's own files. Copy the definition into the mod and edit the copy
+  ([wiki: Creating and Uploading Mods](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Creating_And_Uploading_Mods)).
+
+## Identity: TypeId and SubtypeId
+
+A **definition** is one XML element with an `<Id>` (or `Type`/`Subtype` attributes). Its full ID is
+**TypeId + SubtypeId**:
+
+- **Same full ID as an existing definition → override** of that definition.
+- **New full ID → new definition.** `SubtypeId` can be invented; **`TypeId` cannot**.
+- `SubtypeId` alone is not unique: vanilla has five blocks with an empty subtype, each of a different type. Do not
+  use empty subtypes in mods.
+- Give every subtype a **mod prefix** (`<Prefix>_LG_…`), so log errors point at your mod and IDs cannot clash
+  ([wiki: Armor Block recipe](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Recipes/Armor_Block)).
+  The prefix for a mod is recorded in its `MOD.md`.
+
+### TypeId vs xsi:type
+
+`<Definition xsi:type="MyObjectBuilder_LightingBlockDefinition">` only tells the deserializer which class holds the
+XML. `<TypeId>InteriorLight</TypeId>` decides what the object *is* in game. There is no naming rule linking the two;
+the [CubeBlocks table](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC/CubeBlocks) lists each block type
+with its `xsi:type`. **Never put an `xsi:type` value where an ID is asked for.**
+
+When one definition references another, some fields want only a subtype, some a full ID, and some accept the
+`MyObjectBuilder_` prefix on the type (`MyObjectBuilder_LargeGatlingTurret` = `LargeGatlingTurret`). Blocks get
+automatic blueprints named `<TypeId>/<SubtypeId>` (`(null)` for an empty subtype).
+
+## Start from vanilla
+
+Never write a definition from memory. Copy a vanilla definition **of the same type** and change the subtype and
+values, so no required element is missing and you get current element names
+([wiki: Armor Block recipe](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Recipes/Armor_Block)).
+
+```sh
+python3 tools/sbc_find.py --subtype LargeBlockSmallGenerator   # print one definition with its source file
+python3 tools/sbc_find.py --type Thrust --list                 # list every Thrust subtype
+```
+
+To find a definition from its in-game name: look the name up in `Content/Data/Localization/MyTexts.resx`, take the
+key (`DisplayName_…`), and search the `.sbc` files for that key
+([wiki: Finding SBC](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/SBC/Finding_SBC));
+`sbc_find.py --text DisplayName_…` does the search.
+
+## Override behaviour
+
+Definitions are **fully replaced** by an override: an element you leave out falls back to the default in the game
+**code**, not to the vanilla `.sbc` value. The defaults on wiki pages are those code defaults. Exceptions
+([wiki](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC#Definitions_that_get_overwritten_vs_additive_vs_merged)):
+
+| Behaviour | Definitions |
+|---|---|
+| **Merged** (only the elements you give change) | Environment |
+| **Additive** (entries append to existing ones) | BlockCategories, BlueprintClassEntries, MaterialProperties, AnimationController |
+| **No override** (vanilla cannot be changed) | Decal, EmissiveColor, EmissiveColorStatePreset |
+| **Full override** | everything else |
+
+To change a few values in somebody else's definitions without copying them whole, the options are the
+ModAdjusterV2 framework mod or a C# script that edits the definition at load time
+([wiki: Modifying Mods by Other Creators](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Modifying_Mods_by_Other_Creators)).
+
+### Not moddable
+
+([wiki](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC#Definitions_that_are_not_designed_to_be_modded))
+
+- `AssetModifiers.sbc`, `ArmorModifiers.sbc`, `RadialMenu.sbc`: see their wiki pages.
+- `ControllerSchemes.sbc`, `MainMenuInventoryScenes.sbc` (mods load only with a world), `WheelModels.sbc`
+  (code disabled), `Game/DLCs.sbc`.
+- `Screens/*.gsc`: read only from the game folder. `Scenarios.sbx` only from the game folder, with a workaround on
+  its wiki page. `Tutorials.sbx` is unused.
+
+## How definitions link
+
+([wiki](https://spaceengineers.wiki.gg/wiki/Modding/Reference/SBC#How_are_some_definitions_linked))
+
+| Goal | Chain |
+|---|---|
+| A buildable block | `CubeBlocks` definition (components, model, icon) → `BlueprintClassEntries` (assembler tab) → `BlockCategories` (G-menu) → optional `BlockVariantGroups` (scroll group) → optional `ResearchBlocks` (progression) |
+| A craftable item | Item definition (`Components`, `PhysicalItems`, …) → `Blueprints` (recipe) → `BlueprintClassEntries` |
+| A weapon | `CubeBlocks` → `Weapons` → `AmmoMagazines` → `Ammos` |
+| Inventory and other components | `EntityContainers` links an entity to components; `EntityComponents` defines them |
+| Impact effects | `PhysicalMaterial` subtype → `PhysicalMaterials.sbc` → `MaterialProperties.sbc` |
+| Random loot | `ContainerTypes` + `<ContainerType>` on the container block in a prefab |
+
+Details that bite:
+
+- **BlockCategories ignore `SubtypeId`**; `<Name>` is the identifier, and `ItemIds` append. Use the exact `Name`
+  from the current vanilla `BlockCategories.sbc` (e.g. `Section1_Position1_LargeBlocks`); older tutorials show
+  names like `LargeBlocks` that no longer match. Checked on game build 26815036.
+- **BlueprintClassEntries live in `BlueprintClasses.sbc`** (bottom). An entry `<Entry Class="LargeBlocks"
+  BlueprintSubtypeId="CubeBlock/MyPrefix_LG_Thing" />` adds a block or blueprint to a class without touching any
+  production block. To remove one, open the tag and add `<Enabled>false</Enabled>`. Adding a new *class* to an
+  existing block needs a full block override or a script
+  ([wiki: BlueprintClasses](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/SBC/BlueprintClasses)).
+- **Blueprint item references** use the item's `<Id>` TypeId/SubtypeId; hand-item definitions are not physical items.
+- **DLC assets** in a definition need `<DLC>Name</DLC>` (more than one allowed) ([publishing.md](publishing.md#dlc-content)).
+
+Snippets for these files are in `templates/sbc/`.

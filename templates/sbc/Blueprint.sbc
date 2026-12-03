@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A recipe for an item (blocks get automatic blueprints and need none). Item references use the item's <Id>
+     TypeId/SubtypeId; never an xsi:type, never a hand-item definition. Pair with BlueprintClassEntries.sbc.
+     Format from the wiki BlueprintClasses tutorial; compare with vanilla Blueprints.sbc. -->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Blueprints>
+    <Blueprint>
+      <Id>
+        <TypeId>BlueprintDefinition</TypeId>
+        <SubtypeId>PREFIX_ExampleComponent</SubtypeId>
+      </Id>
+      <DisplayName>Example component</DisplayName>
+      <Icon>Textures\GUI\Icons\PREFIX_ExampleComponent.dds</Icon>
+      <Prerequisites>
+        <Item Amount="4" TypeId="Ingot" SubtypeId="Iron" />
+        <Item Amount="1" TypeId="Ingot" SubtypeId="Nickel" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="PREFIX_ExampleComponent" />
+      <BaseProductionTimeInSeconds>10</BaseProductionTimeInSeconds>
+    </Blueprint>
+  </Blueprints>
+</Definitions>

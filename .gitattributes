@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.dds binary
+*.mwm binary
+*.fbx binary
+*.hkt binary
+*.blend binary
+*.wav binary
+*.xwm binary
+*.sbcB5 binary

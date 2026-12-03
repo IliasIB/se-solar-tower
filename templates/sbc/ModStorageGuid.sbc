@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Claims the GUID(s) a C# mod uses with Entity.Storage (MyModStorageComponent). Unclaimed GUIDs are stripped by
+     the game. Generate a fresh GUID per mod (python3 -c "import uuid; print(uuid.uuid4())") and use the same value
+     in code. Format from the wiki Save and Sync page. See kb/mod-scripting.md. -->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <EntityComponents>
+    <EntityComponent xsi:type="MyObjectBuilder_ModStorageComponentDefinition">
+      <Id>
+        <TypeId>ModStorageComponent</TypeId>
+        <SubtypeId>PREFIX_Storage</SubtypeId>
+      </Id>
+      <RegisteredStorageGuids>
+        <guid>00000000-0000-0000-0000-000000000000</guid>
+      </RegisteredStorageGuids>
+    </EntityComponent>
+  </EntityComponents>
+</Definitions>

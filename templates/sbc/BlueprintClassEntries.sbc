@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adds blocks/blueprints to production tabs without overriding any block. Additive: only list your own entries.
+     Blocks: BlueprintSubtypeId="<TypeId>/<SubtypeId>" (use (null) for an empty subtype).
+     Items:  BlueprintSubtypeId="<your Blueprint SubtypeId>".
+     Class: copy a name from a production block's <BlueprintClasses> (LargeBlocks, SmallBlocks, Components, ...).
+     Remove a vanilla entry: open the tag and add <Enabled>false</Enabled>. See kb/sbc.md. -->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <BlueprintClassEntries>
+    <Entry Class="LargeBlocks" BlueprintSubtypeId="CubeBlock/PREFIX_LG_Example" />
+    <Entry Class="SmallBlocks" BlueprintSubtypeId="CubeBlock/PREFIX_SG_Example" />
+  </BlueprintClassEntries>
+</Definitions>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A scroll group (the "+" icon in the G-menu) holding several blocks. A new Subtype creates a group; reusing a
+     vanilla group's Subtype overrides the whole group (list every block, vanilla ones included). Format copied
+     from vanilla BlockVariantGroups.sbc. -->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <BlockVariantGroups>
+    <BlockVariantGroup>
+      <Id Type="MyObjectBuilder_BlockVariantGroup" Subtype="PREFIX_ExampleGroup" />
+      <Icon>Textures\GUI\Icons\PREFIX_ExampleGroup.dds</Icon>
+      <DisplayName>Example group</DisplayName>
+      <Description>Example group description</Description>
+      <Blocks>
+        <Block Type="MyObjectBuilder_CubeBlock" Subtype="PREFIX_LG_Example" />
+        <Block Type="MyObjectBuilder_CubeBlock" Subtype="PREFIX_SG_Example" />
+      </Blocks>
+    </BlockVariantGroup>
+  </BlockVariantGroups>
+</Definitions>

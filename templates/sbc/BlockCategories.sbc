@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adds blocks to G-menu categories. Additive, and matched by <Name> (SubtypeId is ignored): copy Name values from
+     the CURRENT vanilla Content/Data/BlockCategories.sbc (e.g. Section1_Position1_LargeBlocks); older tutorials
+     show names that no longer match. Only list your own ItemIds. See kb/sbc.md. -->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <CategoryClasses>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id>
+        <TypeId>GuiBlockCategoryDefinition</TypeId>
+        <SubtypeId />
+      </Id>
+      <Name>Section1_Position1_LargeBlocks</Name>
+      <ItemIds>
+        <string>CubeBlock/PREFIX_LG_Example</string>
+      </ItemIds>
+    </Category>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id>
+        <TypeId>GuiBlockCategoryDefinition</TypeId>
+        <SubtypeId />
+      </Id>
+      <Name>Section1_Position1_SmallBlocks</Name>
+      <ItemIds>
+        <string>CubeBlock/PREFIX_SG_Example</string>
+      </ItemIds>
+    </Category>
+  </CategoryClasses>
+</Definitions>
