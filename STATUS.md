@@ -32,10 +32,6 @@ This is the framework repo's own status. A mod copy gets a fresh one from `templ
 3. A Wine-made `.xwm` sound in game.
 4. SEUT itself on native Blender (Route B1 in `kb/model-pipeline.md`).
 
-## Waiting on the user
-
-- Remove the test mod: `rm -r "$(python3 tools/se_paths.py --get mods_dir)/ZZTestCube"`
-
 ## Not verified yet
 
 - C# templates at runtime: `ModCrashedException`, `MyLog.WriteLineAndConsole` and `MarkForClose` behave as the comments say.
