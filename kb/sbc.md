@@ -150,6 +150,22 @@ showed them in F11 debug draw where its markers were, attached only there, and a
 - `tools/mwm_build.py` writes the `<MountPoints>` (and `<Size>`) from rectangles in a `MountPoints` collection
   ([procedures.md](procedures.md#build-a-model-on-linux)).
 
+### Airtightness
+
+How a block seals for pressurization (decompiled `Sandbox.Game.dll`, `MyGridGasSystem.IsAirtightBlock` and
+`MyCubeBlockDefinition.InitPressurization`, game build 26815036; not tested in game):
+
+- `<IsAirTight>true</IsAirTight>`: every outer face of every cell seals. `false`: none does.
+- **No `<IsAirTight>`**: each cell face on the block's outside seals when one single mountpoint covers that whole
+  face (to within 0.05 cells) and has `PressurizedWhenOpen` (default **true**, whatever the wiki's XML default
+  suggests). With `PressurizedWhenOpen="false" PressurizedWhenClosed="true"`, it seals only while the block is a
+  closed door. Two mountpoints that together cover a face do not seal it.
+- A block with `<BuildProgressModels>` seals not at all until it is built past the last stage's
+  `BuildPercentUpperBound`.
+
+`<Center>` is the cell the block's position refers to; without it the game uses `(Size - 1) / 2`, rounded down
+(`MyCubeBlockDefinition.Init`).
+
 ## Mirroring
 
 With symmetry mode on, the game places a copy of each block on the far side of the mirror plane. A block cannot

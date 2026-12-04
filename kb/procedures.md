@@ -35,7 +35,8 @@ in-game check) is what breaks later. Each step links the KB file that explains i
 
 1. Model in Blender + SEUT ([model-pipeline.md](model-pipeline.md)), or on Linux with `tools/mwm_build.py`
    ([Build a model on Linux](#build-a-model-on-linux)); `.blend` in `art/`. SubtypeId as above.
-2. Export into the project's `Content/` (`Models/…`, icon under `Textures/`, starter `Data/CubeBlocks/<SubtypeId>.sbc`).
+2. Export into the project's `Content/` (`Models/…`, icon under `Textures/`, starter `Data/CubeBlocks/<SubtypeId>.sbc`;
+   `mwm_build.py --sbc … --like …` writes one).
 3. Complete the starter definition from the closest vanilla one: components, `CriticalComponent`,
    `BuildTimeSeconds`, `DisassembleRatio`, `PCU`. New armor shapes are plain `CubeBlock`s without the armor
    elements ([overview.md](overview.md#hard-limits-worth-knowing-up-front)).
@@ -70,8 +71,14 @@ highlight).
    <Project>/Content/Textures/GUI/Icons/<SubtypeId>.dds` (`--icon-only` to iterate on the icon). On failure
    it keeps the work folder with every step's log. `python3 tools/mwm_info.py <out>/<SubtypeId>.mwm` shows what
    arrived: materials, sections, dummies with their box sizes, LODs.
-4. Point the block's `<Model>` at the `.mwm` (and paste the `<Icon>`, `<BuildProgressModels>`, `<Size>`,
-   `<Mirroring…>` and `<MountPoints>` the tool prints) and finish the definition: steps 3–5 of
+   For a new block add `--sbc <Project>/Content/Data/CubeBlocks/<SubtypeId>.sbc --like <vanilla SubtypeId>` (a
+   vanilla block of the same type, [sbc.md](sbc.md#start-from-vanilla)): it writes a starter definition, that block
+   with `SubtypeId`, `DisplayName`, `Model`, `Icon`, `CubeSize`, `Size`, `ModelOffset`, `MountPoints`,
+   `BuildProgressModels`, `BlockPairName` and `Mirroring…` set from the model, and the vanilla model's own elements
+   (armor `Skeleton`/`CubeDefinition`, `Center`, `DLC`, `MirroringBlock`, …) removed; it lists what is left to check.
+   It never overwrites the file.
+4. On a rebuild, paste what the tool prints (`<Icon>`, `<BuildProgressModels>`, `<Size>`, `<Mirroring…>`,
+   `<MountPoints>`) into the definition. Finish it: steps 3–5 of
    [Add a block with a custom model](#add-a-block-with-a-custom-model).
 
 ## Rebalance a vanilla definition

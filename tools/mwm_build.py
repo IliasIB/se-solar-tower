@@ -47,6 +47,11 @@ What the .blend must look like:
     down, which removes render noise), written as BC7 with mips.
     Vanilla materials get the game's _cm/_ng/_add textures (converted to PNG once into tools/.cache/), paintable
     parts a grey paint; other materials render as set up in the .blend. --icon-only skips the model build.
+  - Starter definition (--sbc X.sbc --like <vanilla SubtypeId>): a new .sbc holding that vanilla block (same block
+    type as yours) with SubtypeId (= --name), DisplayName, Model, Icon, CubeSize, Size, ModelOffset, MountPoints,
+    BuildProgressModels, BlockPairName and MirroringX/Y/Z from the model; elements of the vanilla model (Center,
+    armor Skeleton/CubeDefinition, DLC, MirroringBlock, …) removed. Components, build time, PCU and the type's own
+    values stay vanilla's; the tool lists what to check. An existing file is never overwritten.
   - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m (--grid small: 0.5 m).
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
@@ -62,9 +67,11 @@ Usage:
     python3 tools/mwm_build.py art/Box.blend --out … --textures MyMod/Content/Textures/Models/ABC  # custom materials
     python3 tools/mwm_build.py art/Box.blend --out … --icon MyMod/Content/Textures/GUI/Icons/ABC_Box.dds
     python3 tools/mwm_build.py art/Box.blend --icon /tmp/box.png --icon-only    # just look at the icon
+    python3 tools/mwm_build.py art/Box.blend --name ABC_LG_Box --out … --icon … \
+        --sbc MyMod/Content/Data/CubeBlocks/ABC_LG_Box.sbc --like LargeBlockSmallContainer   # first build of a block
 
 Writes: the .mwm files into --out, converted .dds files into --textures (overwriting those of the same name), the icon
-to --icon, and prints the BuildProgressModels for
+to --icon, a new starter .sbc to --sbc, and prints the BuildProgressModels for
 the block definition when there are build stages, and its Size, MirroringX/Y/Z and (with a MountPoints
 collection) MountPoints; a work folder in the system temp dir (deleted
 unless --keep or the build fails), and the downloads in tools/.cache/. Exit code 0 = .mwm written, 1 = a step
@@ -75,6 +82,7 @@ BLENDER (default: blender on PATH). Standard library only.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import math
@@ -91,6 +99,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sbc_find  # noqa: E402
 import se_paths  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -901,6 +910,176 @@ def definition_snippet(size: tuple[int, int, int], mirror: dict, mps: list[dict]
     return "\n".join(lines)
 
 
+# Where vanilla CubeBlocks definitions put these elements (the order of LargeBlockSmallContainer and most others);
+# a missing one is inserted after the nearest earlier one that exists.
+SBC_ORDER = ["Id", "DisplayName", "Icon", "Description", "CubeSize", "BlockTopology", "Size", "ModelOffset", "Model",
+             "Components", "CriticalComponent", "MountPoints", "BuildProgressModels", "BlockPairName", "MirroringX",
+             "MirroringY", "MirroringZ"]
+# Vanilla elements that describe the vanilla block or its model, not this one, and are dropped from the starter:
+# armor-only elements (kb/procedures.md#add-a-block-with-a-custom-model), the vanilla size's pivot cells (default
+# (Size-1)/2, kb/sbc.md#airtightness), the vanilla model's DLC, its mirrored twin, armor paint variants, the
+# visibility flag of reskins, and the vanilla description.
+SBC_DROP = ["Center", "MirroringCenter", "CubeDefinition", "Skeleton", "Variants", "DLC", "MirroringBlock",
+            "GuiVisible", "Description"]
+# Elements whose value names parts or positions of the vanilla model; kept, but reported for checking.
+SBC_MODEL_HINT = re.compile(r"Model|Dummy|Subpart|ScreenAreas|Offset|Flare|Propeller", re.I)
+SBC_SET = {"Model", "ModelOffset", "BuildProgressModels", "UseModelIntersection"}  # set here, or not a model part
+
+
+def _set_child(defn: ET.Element, tag: str, new: ET.Element | None) -> None:
+    """Replace defn's <tag> with new (None removes it), or insert new at its place in SBC_ORDER."""
+    old = defn.find(tag)
+    kids = list(defn)
+    if old is not None:
+        i = kids.index(old)
+        defn.remove(old)
+        if new is not None:
+            defn.insert(i, new)
+        return
+    if new is None:
+        return
+    pos = len(kids)
+    if tag in SBC_ORDER:
+        for prev in reversed(SBC_ORDER[:SBC_ORDER.index(tag)]):
+            found = defn.find(prev)
+            if found is not None:
+                pos = kids.index(found) + 1
+                break
+    defn.insert(pos, new)
+
+
+def _el(tag: str, text: str | None = None, **attrs) -> ET.Element:
+    e = ET.Element(tag, attrs)
+    e.text = text
+    return e
+
+
+def find_vanilla_block(subtype: str) -> dict:
+    """The vanilla CubeBlocks definition with this SubtypeId, and the definitions that hang off its ID: the
+    EntityContainers entry of the same TypeId/SubtypeId and, for each of its default components without a SubtypeId
+    of their own (or with the block's), the EntityComponents entry of that component type and the block's SubtypeId (the game looks them
+    up that way: decompiled Sandbox.Game.dll, MyComponentContainerExtension.InitComponents). Returns {"block":
+    element, "file": source path, "linked": [(list tag, element), ...]}."""
+    block, containers, components = None, {}, {}
+    for f in sbc_find.sbc_files([se_paths.require("content") / "Data"]):
+        for list_tag, elem, (t, s) in sbc_find.iter_definitions(f):
+            if s != subtype:
+                continue
+            key = sbc_find.norm_type(t)
+            if list_tag == "CubeBlocks" and block is None:
+                block = (elem, str(f), key)
+            elif list_tag == "EntityContainers":
+                containers[key] = elem
+            elif list_tag == "EntityComponents":
+                components[key] = elem
+    if block is None:
+        raise Fail(f"--like {subtype}: no vanilla block with that SubtypeId (find one: tools/sbc_find.py --type "
+                   f"<TypeId> --list, or --subtype {subtype} --contains --list)")
+    linked = []
+    container = containers.get(block[2])
+    if container is not None:
+        linked.append(("EntityContainers", container))
+        for comp in container.iter("Component"):
+            if comp.get("SubtypeId") in (None, subtype):
+                found = components.get(sbc_find.norm_type(comp.get("BuilderType", "")))
+                if found is not None:
+                    linked.append(("EntityComponents", found))
+    return {"block": block[0], "file": block[1], "linked": linked}
+
+
+def _rename(defn: ET.Element, name: str) -> None:
+    id_el = defn.find("Id")
+    if "Subtype" in id_el.attrib or "Type" in id_el.attrib:
+        id_el.set("Subtype", name)
+        return
+    sub = id_el.find("SubtypeId")
+    if sub is None:
+        sub = ET.SubElement(id_el, "SubtypeId")
+    sub.text = name
+
+
+def starter_sbc(like: dict, name: str, model: str, size: tuple[int, int, int], grid: str,
+                mirror: dict, mps: list[dict], icon: str | None, stages_xml: str | None) -> tuple[str, list[str]]:
+    """A complete .sbc with one block definition: like["block"] (a vanilla definition of the same type) with the
+    fields the model decides filled in, and copies of its linked definitions under the new SubtypeId. Returns (file
+    text, notes for the user)."""
+    base, source = like["block"], like["file"]
+    defn = copy.deepcopy(base)
+    notes = []
+    base_id = sbc_find.def_id(base)
+    _rename(defn, name)
+    _set_child(defn, "DisplayName", _el("DisplayName", name))
+    if icon:
+        _set_child(defn, "Icon", _el("Icon", icon))
+    else:
+        notes.append("Icon: still the vanilla one (render one with --icon)")
+    cube = "Large" if grid == "large" else "Small"
+    if (defn.findtext("CubeSize") or "").strip() != cube:
+        notes.append(f"CubeSize: {base_id[1]} is a {defn.findtext('CubeSize')} grid block; set to {cube}, so its "
+                     f"components, PCU and stats are for the other grid size")
+    _set_child(defn, "CubeSize", _el("CubeSize", cube))
+    if (defn.findtext("BlockTopology") or "").strip() == "Cube":
+        _set_child(defn, "BlockTopology", _el("BlockTopology", "TriangleMesh"))
+    _set_child(defn, "Size", _el("Size", x=str(size[0]), y=str(size[1]), z=str(size[2])))
+    _set_child(defn, "ModelOffset", _el("ModelOffset", x="0", y="0", z="0"))
+    _set_child(defn, "Model", _el("Model", model))
+    if mps:
+        mp_el = _el("MountPoints")
+        for mp in mps:
+            mp_el.append(_el("MountPoint", **mp["attrs"]))
+        _set_child(defn, "MountPoints", mp_el)
+    elif defn.find("MountPoints") is not None:
+        _set_child(defn, "MountPoints", None)
+        notes.append("MountPoints: none in the .blend, so every face is mountable (vanilla's removed)")
+    if stages_xml:
+        _set_child(defn, "BuildProgressModels", ET.fromstring(stages_xml))
+    elif defn.find("BuildProgressModels") is not None:
+        _set_child(defn, "BuildProgressModels", None)
+        notes.append("BuildProgressModels: no build stages in the .blend (vanilla's removed)")
+    _set_child(defn, "BlockPairName", _el("BlockPairName", name))
+    for axis in ("X", "Y", "Z"):
+        value = mirror.get(axis, ("None", 1.0))[0]
+        _set_child(defn, f"Mirroring{axis}", None if value == "None" else _el(f"Mirroring{axis}", value))
+    dropped = [t for t in SBC_DROP if defn.find(t) is not None]
+    for t in dropped:
+        while defn.find(t) is not None:
+            defn.remove(defn.find(t))
+    if dropped:
+        notes.append("removed (they belong to the vanilla block or its model): " + ", ".join(dropped))
+    hints = sorted({c.tag for c in defn if SBC_MODEL_HINT.search(c.tag) and c.tag not in SBC_SET})
+    if hints:
+        notes.append("kept from vanilla, but they refer to the vanilla model's parts or positions; check them "
+                     "against yours: " + ", ".join(hints))
+    if (defn.findtext("IsAirTight") or "").strip().lower() == "true":
+        notes.append("IsAirTight: true (from vanilla) seals every face of the block; without it, a face is sealed "
+                     "where a mountpoint covers it (kb/sbc.md#airtightness)")
+    notes.append("BlockPairName: set to the SubtypeId; give the large and small grid versions the same one")
+    notes.append("still vanilla's, to adjust: Components, CriticalComponent, BuildTimeSeconds, PCU and the "
+                 "type's own values")
+    defn.insert(0, ET.Comment(f" Starter written by tools/mwm_build.py from vanilla {base_id[0]}/{base_id[1]} "
+                              f"({Path(source).name}). Still vanilla's: components, build time, PCU, stats. "))
+    out = [("CubeBlocks", defn)]
+    for list_tag, elem in like["linked"]:
+        e = copy.deepcopy(elem)
+        _rename(e, name)
+        for comp in e.iter("Component"):
+            if comp.get("SubtypeId") == base_id[1]:
+                comp.set("SubtypeId", name)
+        out.append((list_tag, e))
+        hints = sorted({c.tag for c in e if SBC_MODEL_HINT.search(c.tag) or c.tag.endswith("Name")})
+        t = sbc_find.def_id(elem)[0]
+        extra = ""
+        sz = e.find("Size")
+        if sz is not None and sbc_find.norm_type(t) == "inventory":
+            dims = [float(sz.get(k, "0")) for k in "xyz"]
+            litres = fmt_num(dims[0] * dims[1] * dims[2] * 1000)
+            extra = f"; its Size {' x '.join(fmt_num(d) for d in dims)} m (= {litres} L) is vanilla's inventory space"
+        if hints:
+            extra += "; check " + ", ".join(hints) + " against your model"
+        notes.append(f"copied the linked {list_tag} entry {t}/{base_id[1]} as {t}/{name}{extra}")
+    return sbc_find.wrap(out), notes
+
+
 def _rot(axis: int, quarter: int) -> tuple:
     """VRageMath Matrix.CreateRotationX/Y/Z for quarter * 90 degrees (row-vector convention), as an integer 3x3."""
     c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][quarter % 4]
@@ -1077,7 +1256,8 @@ def icon_rel(icon: Path) -> str | None:
 
 
 def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures_out: Path | None,
-          grid: float = 2.5, icon: Path | None = None, icon_only: bool = False, icon_size: int = 128) -> list[Path]:
+          grid: str = "large", icon: Path | None = None, icon_only: bool = False, icon_size: int = 128,
+          sbc: Path | None = None, like: dict | None = None) -> list[Path]:
     prefix = wine_prefix()
     mats = materials_dir()
     env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
@@ -1122,9 +1302,9 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
     if subpart and rep.get("mountpoints"):
         rep["errors"].append("mountpoints belong to the block's main model, not a subpart")
     elif not subpart and rep.get("main_bounds"):
-        size, w = block_size(rep["main_bounds"], grid)
+        size, w = block_size(rep["main_bounds"], GRID[grid])
         if rep.get("mountpoints"):
-            mp_list, e, w2 = mountpoints(rep["mountpoints"], size, grid)
+            mp_list, e, w2 = mountpoints(rep["mountpoints"], size, GRID[grid])
             rep["errors"] += e
             w += w2
         if rep.get("main_tris"):
@@ -1202,13 +1382,27 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         shutil.copyfile(mwm, out / mwm.name)
         written.append(out / mwm.name)
     stages = sum(1 for m in models if m["bs"] and not m["lod"])
-    if stages:
-        print("build stages for the block definition:\n" + build_progress_snippet(rel, name, stages))
+    stages_xml = build_progress_snippet(rel, name, stages) if stages else None
+    if stages_xml:
+        print("build stages for the block definition:\n" + stages_xml)
     if icon:
         render_icon(blend, icon, main["visual"], main["materials"], icon_size, work, env)
         written.append(icon)
     if size:
         print("for the block definition:\n" + definition_snippet(size, mirror, mp_list, icon_rel(icon) if icon else None))
+    if sbc and size:
+        text, notes = starter_sbc(like, name, "\\".join(rel + [f"{name}.mwm"]), size, grid, mirror,
+                                  mp_list, icon_rel(icon) if icon else None, stages_xml)
+        if sbc.exists():
+            print(f"starter .sbc: {sbc} exists, not overwritten (paste the snippets above into it, or delete it "
+                  f"to get a new starter)")
+        else:
+            sbc.parent.mkdir(parents=True, exist_ok=True)
+            sbc.write_text(text, encoding="utf-8")
+            written.append(sbc)
+            print(f"starter .sbc from vanilla {'/'.join(sbc_find.def_id(like['block']))}:")
+            for n in notes:
+                print(f"  {n}")
     return written
 
 
@@ -1228,6 +1422,11 @@ def main() -> int:
                     help="also render the block icon to this .png or .dds (inside the mod's Textures/)")
     ap.add_argument("--icon-only", action="store_true", help="render only the icon (no .mwm; --out not needed)")
     ap.add_argument("--icon-size", type=int, default=128, help="icon size in pixels (default 128, as vanilla)")
+    ap.add_argument("--sbc", type=Path,
+                    help="also write a starter block definition to this .sbc (inside the mod's Data/), copied from "
+                         "the vanilla block --like with the model's fields filled in; an existing file is kept")
+    ap.add_argument("--like", metavar="SUBTYPE",
+                    help="SubtypeId of the vanilla block to copy for --sbc (same block type as yours)")
     ap.add_argument("--keep", action="store_true", help="keep the work folder with the FBX, XML, .hkt and logs")
     ap.add_argument("--check", action="store_true", help="only report which prerequisites are present")
     a = ap.parse_args()
@@ -1241,6 +1440,10 @@ def main() -> int:
         ap.error("--icon-only needs --icon")
     if a.icon and a.icon.suffix.lower() not in (".png", ".dds"):
         ap.error("--icon: give a .png or .dds file")
+    if bool(a.sbc) != bool(a.like):
+        ap.error("--sbc and --like go together")
+    if a.sbc and (a.subpart or a.icon_only):
+        ap.error("--sbc is for a block's main model (not with --subpart or --icon-only)")
     if a.icon_only and not a.out:
         a.out = Path(tempfile.gettempdir()) / "Models"  # not written; only names the work folder's layout
     if not a.blend or not a.out:
@@ -1258,6 +1461,16 @@ def main() -> int:
         ap.error(f"--textures {a.textures}: must be inside a Textures/ folder (models store paths from there on)")
     if a.icon and icon_rel(a.icon) is None:
         print(f"warning: --icon {a.icon} is not under a Textures/ folder", file=sys.stderr)
+    if a.sbc and "data" not in (p.lower() for p in a.sbc.resolve().parts[:-1]):
+        print(f"warning: --sbc {a.sbc} is not under a Data/ folder; the game reads definitions only from there",
+              file=sys.stderr)
+    like = None
+    if a.like:
+        try:
+            like = find_vanilla_block(a.like)
+        except Fail as e:
+            print(e, file=sys.stderr)
+            return 2
     if models_rel(a.out) is None and not a.icon_only:
         print(f"warning: {a.out} is not under a Models/ folder; the game expects .mwm files there", file=sys.stderr)
 
@@ -1268,8 +1481,8 @@ def main() -> int:
         return 2
     work = Path(tempfile.mkdtemp(prefix=f"mwm_build_{name}_"))
     try:
-        written = build(a.blend.resolve(), name, a.out, work, a.subpart, a.textures, GRID[a.grid],
-                        a.icon, a.icon_only, a.icon_size)
+        written = build(a.blend.resolve(), name, a.out, work, a.subpart, a.textures, a.grid,
+                        a.icon, a.icon_only, a.icon_size, a.sbc, like)
     except Fail as e:
         print(f"FAILED: {e}\nwork folder kept: {work}", file=sys.stderr)
         return 1
