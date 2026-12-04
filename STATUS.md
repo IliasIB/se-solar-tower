@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 4 done; phase 4b started: vanilla detail analysed)
+**Last updated:** 2026-12-04 (phase 4b: parts library built, its test block waiting for the in-game check)
 
 ## State
 
@@ -27,24 +27,23 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 3. **Visuals** ✅ in single player: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
 4. **Real models** ✅ in game: heliostat, receiver, segment, base (`art/*.py`).
-4b. **Model refinement** ◐ step 1 done: the industrial refinery and assembler analysed
-   ([kb/model-pipeline/detailing.md](kb/model-pipeline/detailing.md)). Step 2: a reusable parts library
-   (bevelled panels, pipe runs with bends and flanges, clamps, fins, vents, hatches, railings and grating, light
-   strips, decals from the vanilla atlases), recreated in code, kept framework-side so other mods get it on sync;
-   then the four models rebuilt with it, LOD0 near 10 m.
+4b. **Model refinement** ◐ step 1 ✅ vanilla analysed ([kb/model-pipeline/detailing.md](kb/model-pipeline/detailing.md));
+   step 2 ◐ parts library `tools/blender_parts/` built, its test block `ZZTestParts` deployed, waiting for the
+   in-game check; step 3: rebuild the four models with it (`art/parts.py` is this mod's entry), LOD0 near 10 m.
 5. **Balance**: ore-per-MW sheet against solar, wind, hydrogen engine, reactors; component costs; survival playtest.
 6. **Release prep**: description, thumbnail, localisation. The user publishes.
 7. **Extras**: stowing, beams (line billboards work from mods), LCD app.
 
 ## Waiting on the user
 
-- Go-ahead on the parts library plan (phase 4b step 2).
+- In-game check of the `ZZTestParts` block (list in the log, 2026-12-04 *parts library*); then I remove it.
 
 
 ## Not verified yet
 
-- Decals built with `mwm_build.py` (`DECAL_CUTOUT` library materials): not tried; which atlas rectangle holds
-  which motif.
+- The parts library in game: decals (cut-out, offset, wrapped, tiling bands with u beyond 1), grating, `Emissive`
+  driven by an `UpgradeModule`, weighted normals.
+- MwmBuilder's claim that a zero-size UV face makes the whole model shaderless.
 
 - `OnIsStaticChanged` fires when a grid switches station/ship.
 - Multiplayer: what clients see of a script-made power source's output; `MySync` fields in game logic components
@@ -73,4 +72,11 @@ Carry them over with `tools/framework_sync.py push` when the user asks.
   cells needs `<Size>`/`<MountPoints>` by hand.
 - `kb/model-pipeline/detailing.md` (new): what makes vanilla models look detailed, triangle budgets and LODs, decals
   and their base-game atlases, the framework's recreate-not-copy choice for a parts library.
+- `tools/blender_parts/` (new): the parts library and its showcase block; `tools/README.md` row.
+- `tools/mwm_build.py`: icon renders cut out alpha-masked materials (decals, grating); MwmBuilder warnings shown
+  with their text, counted.
+- `kb/model-pipeline/mwmbuilder.md`: the zero-size-UV and degenerate-triangle warnings and their causes;
+  `kb/model-pipeline/detailing.md`: building decals, the emissive atlas, the library.
+- Wine: running `texconv` without `WINEPREFIX` falls back to `~/.wine`, where Wine Mono's installer opens unseen and
+  the call hangs; always go through `mwm_build.py`'s prefix (not yet in the KB: decide where it belongs).
 - `tools/mwm_info.py`: its `bounds` line looks wrong (min above max on some axes); not looked into.

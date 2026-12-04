@@ -26,7 +26,7 @@ import sys
 from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from blender_parts import DARK, DARKER, PAINT, STEEL, box, collection, cyl, reset, rod, save  # noqa: E402
+from parts import DARK, DARKER, PAINT, STEEL, box, collection, cyl, reset, rod, save  # noqa: E402
 
 HALF = 6.25              # half the block's width
 H = 3.75                 # half its height

@@ -28,7 +28,7 @@ import sys
 from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from blender_parts import DARK, DARKER, PAINT, STEEL, box, collection, cyl, reset, rod, save  # noqa: E402
+from parts import DARK, DARKER, PAINT, STEEL, box, collection, cyl, reset, rod, save  # noqa: E402
 import receiver  # noqa: E402
 
 HALF = receiver.HALF     # 3.75
