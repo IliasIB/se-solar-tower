@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 4b: parts library checked in game, flicker fixed, re-check pending)
+**Last updated:** 2026-12-04 (phase 4b: parts library done and checked in game)
 
 ## State
 
@@ -28,8 +28,8 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
 4. **Real models** ✅ in game: heliostat, receiver, segment, base (`art/*.py`).
 4b. **Model refinement** ◐ step 1 ✅ vanilla analysed ([kb/model-pipeline/detailing.md](kb/model-pipeline/detailing.md));
-   step 2 ◐ parts library `tools/blender_parts/` checked in game: all good except flicker (fixed, re-check
-   pending) and the lights (they stay dark; skipped for now). Step 3: rebuild the four models with it
+   step 2 ✓ parts library `tools/blender_parts/` checked in game (flicker fixed and re-checked); its lights stay
+   dark (skipped for now). Step 3: rebuild the four models with it
    (`art/parts.py` is this mod's entry), LOD0 near 10 m, each passing `tools/model_check.py` (today they show
    flicker spots: heliostat leg flanges, receiver header lips, base flanges, casings and risers).
 5. **Balance**: ore-per-MW sheet against solar, wind, hydrogen engine, reactors; component costs; survival playtest.
@@ -38,8 +38,7 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 
 ## Waiting on the user
 
-- Re-check the `ZZTestParts` block for flicker (back of the wall, outside of the corner pillars); then I remove it.
-
+Nothing.
 
 ## Not verified yet
 
