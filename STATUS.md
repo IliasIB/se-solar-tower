@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 1 technical checks passed in game)
+**Last updated:** 2026-12-04 (phase 2 written, waiting for the in-game test)
 
 ## State
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Projects | ◐ scaffolded | [MOD.md](MOD.md#projects) |
 | Design | ✅ decided with the user | [MOD.md](MOD.md#decisions) |
-| Content | ❌ none yet | |
+| Content | ◐ four blocks with placeholder models, heat system in C# | `QuasarSolarTowers/`, `art/placeholders.py` |
 | Tested in game | ❌ | |
 | Published | ❌ | [MOD.md](MOD.md#published) |
 
@@ -21,10 +21,9 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
    [kb/mod-scripting.md](kb/mod-scripting.md#recipes): sun direction, raycast to the sun, script-made power source
    on a `TerminalBlock` or `UpgradeModule`, nested subpart aiming (reflection hits the target), runtime emissive,
    line billboards, research group 27. Skipped by the user: switching a grid station/ship.
-2. **Working system with placeholder boxes** (first choose the base's block type with the user: `UpgradeModule`
-   keeps an on/off switch, `TerminalBlock` has none): heliostat, base, segment, receiver; auto-linking, raycasts, cosine
-   efficiency, falloff, intake cap, storage, turbine on demand, vacuum penalty; storage saved with the world;
-   multiplayer (server computes, clients see results); terminal detailed info.
+2. **Working system with placeholder boxes** ◐ written, builds, checks pass; **not tested in game**. Heliostat,
+   base, segment, receiver; auto-linking, raycasts, cosine efficiency, falloff, intake cap, storage, turbine on
+   demand, vacuum penalty; storage saved with the world; multiplayer through `MySync` fields; terminal detailed info.
 3. **Visuals**: client-side mirror tracking, receiver glow.
 4. **Real models** in order heliostat, receiver, segment, base: LODs, build stages, collision, icons; the user reviews
    renders.
@@ -34,10 +33,14 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 
 ## Waiting on the user
 
+- In-game test of phase 2 (the steps are in the 2026-12-04 phase 2 log entry).
+
 ## Not verified yet
 
 - `OnIsStaticChanged` fires when a grid switches station/ship.
-- Multiplayer: what clients see of a script-made power source's output (phase 2).
+- Multiplayer: what clients see of a script-made power source's output; `MySync` fields in game logic components
+  (decompiled only); a dedicated server or a second player is needed.
+- Phase 2 in game: everything (models, linking, heat flow, turbine, saving, vacuum).
 
 ## Upstream
 
@@ -49,5 +52,7 @@ Carry them over with `tools/framework_sync.py push` when the user asks.
 - `kb/mod-scripting.md`: one `MyEntityComponentDescriptor` per class (the old "one per type" line was wrong), and the
   new *Recipes* section (sun direction, raycast to the sun, script-made power source, nested subparts and aiming
   them, runtime emissive, billboards).
+- `kb/mod-scripting.md#saving-and-syncing-data`: `MySync` fields in a game logic component are composed by the
+  game (decompiled; not verified in game).
 - `kb/model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts`: a subpart model sits rotated 180° in its frame,
   the parent's dummy holds the opposite turn; scripts must keep the start matrices.

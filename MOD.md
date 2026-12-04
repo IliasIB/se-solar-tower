@@ -63,6 +63,11 @@ Each one replaces the whole vanilla definition and must be re-checked after game
 | 2026-12-04 | No dependencies: stowing and tracking rotate subparts from code, no Animation Engine | Avoid a dependency for every player |
 | 2026-12-04 | Extras after v1: stowing at night/in storms, visible beams (transparent billboards, not lights), LCD app. Not planned: damage at the focal point | Keep v1 focused |
 | 2026-12-04 | SubtypeId prefix `QST_`, project folder `QuasarSolarTowers`, Steam only | Chosen by the user |
+| 2026-12-04 | Block types: base and heliostat `UpgradeModule` (on/off switch, no upgrades listed), receiver `TerminalBlock`, segment `CubeBlock` | Base: chosen by the user. Heliostat: an off switch parks it. Segment: no logic |
+| 2026-12-04 | Turbine in power group `SolarPanels` (like wind turbines) | The grid uses it before batteries and reactors, so stored heat is not wasted while batteries discharge |
+| 2026-12-04 | Heat pool = all receivers and bases on one grid; the heat is stored in the bases, split by capacity | Survives grid splits and merges without bookkeeping |
+| 2026-12-04 | Heliostats draw no power and do not shade or block each other (their mirrors have no collision) in v1 | Simpler and cheaper; revisit if the field puzzle is too easy |
+| 2026-12-04 | Phase 2 numbers: heliostat 0.4 MW heat, full strength to 150 m, 70 % at the 400 m limit; receiver cap 50 MW heat; turbine 20 MW, 40 % (20 % in vacuum); base stores 60 MWh heat. All in `Config.cs` | Starting points for phase 5 |
 
 ## Open questions
 

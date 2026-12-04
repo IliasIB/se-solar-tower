@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <CubeBlocks>
+    <Definition xsi:type="MyObjectBuilder_UpgradeModuleDefinition">
+      <Id>
+        <TypeId>UpgradeModule</TypeId>
+        <SubtypeId>QST_LG_TowerBase</SubtypeId>
+      </Id>
+      <DisplayName>Solar Tower Base</DisplayName>
+      <Description>The power block of a solar tower: stores the heat its receivers collect and runs a turbine from it, day and night. Build tower segments on top and a solar receiver at the top. Runs at half efficiency in vacuum.</Description>
+      <Icon>Textures\GUI\Icons\QST_LG_TowerBase.dds</Icon>
+      <CubeSize>Large</CubeSize>
+      <BlockTopology>TriangleMesh</BlockTopology>
+      <Size x="5" y="3" z="5" />
+      <ModelOffset x="0" y="0" z="0" />
+      <Model>Models\QST\QST_LG_TowerBase.mwm</Model>
+      <Components>
+        <Component Subtype="SteelPlate" Count="500" />
+        <Component Subtype="Construction" Count="200" />
+        <Component Subtype="LargeTube" Count="80" />
+        <Component Subtype="SmallTube" Count="120" />
+        <Component Subtype="MetalGrid" Count="150" />
+        <Component Subtype="Motor" Count="120" />
+        <Component Subtype="Computer" Count="50" />
+        <Component Subtype="SteelPlate" Count="100" />
+      </Components>
+      <CriticalComponent Subtype="Motor" Index="0" />
+      <MountPoints>
+        <MountPoint Side="Back" StartX="0" StartY="0" EndX="5" EndY="3" />
+        <MountPoint Side="Bottom" StartX="0" StartY="0" EndX="5" EndY="5" Default="true" />
+        <MountPoint Side="Front" StartX="0" StartY="0" EndX="5" EndY="3" />
+        <MountPoint Side="Left" StartX="0" StartY="0" EndX="5" EndY="3" />
+        <MountPoint Side="Right" StartX="0" StartY="0" EndX="5" EndY="3" />
+        <MountPoint Side="Top" StartX="0" StartY="0" EndX="5" EndY="5" />
+      </MountPoints>
+      <BlockPairName>QST_LG_TowerBase</BlockPairName>
+      <MirroringY>Z</MirroringY>
+      <MirroringZ>Y</MirroringZ>
+      <EdgeType>Heavy</EdgeType>
+      <BuildTimeSeconds>120</BuildTimeSeconds>
+      <Upgrades />
+      <PrimarySound>BlockModuleProductivity</PrimarySound>
+      <DamageEffectName>Damage_Electrical_Damaged</DamageEffectName>
+      <DamagedSound>ParticleElectrical</DamagedSound>
+      <EmissiveColorPreset>Default</EmissiveColorPreset>
+      <DestroyEffect>BlockDestroyedExplosion_Large</DestroyEffect>
+      <DestroySound>WepSmallWarheadExpl</DestroySound>
+      <PCU>100</PCU>
+      <IsAirTight>false</IsAirTight>
+    </Definition>
+  </CubeBlocks>
+</Definitions>

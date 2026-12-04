@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <!-- The G-menu's large-block and power categories; additive, matched by Name. -->
+  <CategoryClasses>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id>
+        <TypeId>GuiBlockCategoryDefinition</TypeId>
+        <SubtypeId />
+      </Id>
+      <Name>Section1_Position1_LargeBlocks</Name>
+      <ItemIds>
+        <string>UpgradeModule/QST_LG_TowerBase</string>
+        <string>CubeBlock/QST_LG_TowerSegment</string>
+        <string>TerminalBlock/QST_LG_SolarReceiver</string>
+        <string>UpgradeModule/QST_LG_Heliostat</string>
+      </ItemIds>
+    </Category>
+    <Category xsi:type="MyObjectBuilder_GuiBlockCategoryDefinition">
+      <Id>
+        <TypeId>GuiBlockCategoryDefinition</TypeId>
+        <SubtypeId />
+      </Id>
+      <Name>Section1_Position3_Power</Name>
+      <ItemIds>
+        <string>UpgradeModule/QST_LG_TowerBase</string>
+        <string>CubeBlock/QST_LG_TowerSegment</string>
+        <string>TerminalBlock/QST_LG_SolarReceiver</string>
+        <string>UpgradeModule/QST_LG_Heliostat</string>
+      </ItemIds>
+    </Category>
+  </CategoryClasses>
+</Definitions>

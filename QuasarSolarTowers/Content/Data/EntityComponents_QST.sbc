@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <!-- Claims the Entity.Storage GUID the scripts use (QuasarSolarTowers/Config.cs: StorageGuid). -->
+  <EntityComponents>
+    <EntityComponent xsi:type="MyObjectBuilder_ModStorageComponentDefinition">
+      <Id>
+        <TypeId>ModStorageComponent</TypeId>
+        <SubtypeId>QST_Storage</SubtypeId>
+      </Id>
+      <RegisteredStorageGuids>
+        <guid>a5348c42-bf77-4424-b0ff-7a8ff4a2e22e</guid>
+      </RegisteredStorageGuids>
+    </EntityComponent>
+  </EntityComponents>
+</Definitions>

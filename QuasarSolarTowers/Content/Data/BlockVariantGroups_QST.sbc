@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <BlockVariantGroups>
+    <BlockVariantGroup>
+      <Id Type="MyObjectBuilder_BlockVariantGroup" Subtype="QST_SolarTower" />
+      <Icon>Textures\GUI\Icons\QST_LG_Heliostat.dds</Icon>
+      <DisplayName>Solar Tower</DisplayName>
+      <Description>Heliostats, receiver, tower segments and base of a solar power tower.</Description>
+      <Blocks>
+        <Block Type="MyObjectBuilder_UpgradeModule" Subtype="QST_LG_TowerBase" />
+        <Block Type="MyObjectBuilder_CubeBlock" Subtype="QST_LG_TowerSegment" />
+        <Block Type="MyObjectBuilder_TerminalBlock" Subtype="QST_LG_SolarReceiver" />
+        <Block Type="MyObjectBuilder_UpgradeModule" Subtype="QST_LG_Heliostat" />
+      </Blocks>
+    </BlockVariantGroup>
+  </BlockVariantGroups>
+</Definitions>

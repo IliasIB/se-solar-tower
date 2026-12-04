@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <CubeBlocks>
+    <Definition>
+      <Id>
+        <TypeId>TerminalBlock</TypeId>
+        <SubtypeId>QST_LG_SolarReceiver</SubtypeId>
+      </Id>
+      <DisplayName>Solar Receiver</DisplayName>
+      <Description>Goes on top of a solar tower. Takes the sunlight heliostats reflect at it, up to its intake limit, and sends the heat to the tower bases on the same grid.</Description>
+      <Icon>Textures\GUI\Icons\QST_LG_SolarReceiver.dds</Icon>
+      <CubeSize>Large</CubeSize>
+      <BlockTopology>TriangleMesh</BlockTopology>
+      <Size x="3" y="2" z="3" />
+      <ModelOffset x="0" y="0" z="0" />
+      <Model>Models\QST\QST_LG_SolarReceiver.mwm</Model>
+      <Components>
+        <Component Subtype="SteelPlate" Count="100" />
+        <Component Subtype="Construction" Count="60" />
+        <Component Subtype="LargeTube" Count="20" />
+        <Component Subtype="MetalGrid" Count="40" />
+        <Component Subtype="Computer" Count="10" />
+        <Component Subtype="SteelPlate" Count="20" />
+      </Components>
+      <CriticalComponent Subtype="LargeTube" Index="0" />
+      <MountPoints>
+        <MountPoint Side="Bottom" StartX="0" StartY="0" EndX="3" EndY="3" Default="true" />
+        <MountPoint Side="Top" StartX="0" StartY="0" EndX="3" EndY="3" />
+      </MountPoints>
+      <BlockPairName>QST_LG_SolarReceiver</BlockPairName>
+      <MirroringY>X</MirroringY>
+      <EdgeType>Heavy</EdgeType>
+      <BuildTimeSeconds>40</BuildTimeSeconds>
+      <PCU>50</PCU>
+      <IsAirTight>false</IsAirTight>
+    </Definition>
+  </CubeBlocks>
+</Definitions>

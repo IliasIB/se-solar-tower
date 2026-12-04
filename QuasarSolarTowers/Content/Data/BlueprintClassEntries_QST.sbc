@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <!-- The assembler's Blocks tab. -->
+  <BlueprintClassEntries>
+    <Entry Class="LargeBlocks" BlueprintSubtypeId="UpgradeModule/QST_LG_TowerBase" />
+    <Entry Class="LargeBlocks" BlueprintSubtypeId="CubeBlock/QST_LG_TowerSegment" />
+    <Entry Class="LargeBlocks" BlueprintSubtypeId="TerminalBlock/QST_LG_SolarReceiver" />
+    <Entry Class="LargeBlocks" BlueprintSubtypeId="UpgradeModule/QST_LG_Heliostat" />
+  </BlueprintClassEntries>
+</Definitions>
