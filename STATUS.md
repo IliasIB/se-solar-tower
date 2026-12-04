@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 3 works in single player)
+**Last updated:** 2026-12-04 (phase 4: heliostat model tested in game)
 
 ## State
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Projects | ◐ scaffolded | [MOD.md](MOD.md#projects) |
 | Design | ✅ decided with the user | [MOD.md](MOD.md#decisions) |
-| Content | ◐ four blocks with placeholder models, heat system in C# | `QuasarSolarTowers/`, `art/placeholders.py` |
+| Content | ◐ heliostat modelled, three blocks still placeholders, heat system in C# | `QuasarSolarTowers/`, `art/placeholders.py` |
 | Tested in game | ◐ phases 2 and 3 in single player | |
 | Published | ❌ | [MOD.md](MOD.md#published) |
 
@@ -26,7 +26,7 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
    demand, vacuum penalty; storage saved with the world; multiplayer through `MySync` fields; terminal detailed info.
 3. **Visuals** ✅ in single player: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
-4. **Real models** in order heliostat, receiver, segment, base: LODs, build stages, collision, icons; the user reviews
+4. **Real models** ◐ heliostat ✅ in game (`art/heliostat.py`); next receiver, then segment, base: LODs, build stages, collision, icons; the user reviews
    renders.
 5. **Balance**: ore-per-MW sheet against solar, wind, hydrogen engine, reactors; component costs; survival playtest.
 6. **Release prep**: description, thumbnail, localisation. The user publishes.
@@ -36,7 +36,6 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 
 
 ## Not verified yet
-
 
 - `OnIsStaticChanged` fires when a grid switches station/ship.
 - Multiplayer: what clients see of a script-made power source's output; `MySync` fields in game logic components
@@ -60,3 +59,7 @@ Carry them over with `tools/framework_sync.py push` when the user asks.
   misses it, `check_mod.py` now flags it.
 - `kb/model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts`: a subpart model sits rotated 180° in its frame,
   the parent's dummy holds the opposite turn; scripts must keep the start matrices.
+- `kb/model-pipeline/mwmbuilder.md`: meshes need UVs (MwmBuilder `LogUVError`); a `subpart_` dummy below the origin
+  read back negated once (cause unknown; dummies at the origin avoid it); a block whose main model does not fill its
+  cells needs `<Size>`/`<MountPoints>` by hand.
+- `tools/mwm_info.py`: its `bounds` line looks wrong (min above max on some axes); not looked into.
