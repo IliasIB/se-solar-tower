@@ -48,7 +48,7 @@ What the .blend must look like:
   - Icon (--icon X.dds or X.png): the main model rendered with Blender (Cycles, CPU) the way vanilla icons look
     (kb/assets.md#textures): front-left, about 20 degrees up, transparent, 128 px (rendered at 4x and averaged
     down, which removes render noise), written as BC7 with mips.
-    Vanilla materials get the game's _cm/_ng/_add textures (converted to PNG once into tools/.cache/), paintable
+    Vanilla materials get the game's _cm/_ng/_add/_alphamask textures (alpha masks cut out decals and grating) (converted to PNG once into tools/.cache/), paintable
     parts a grey paint; other materials render as set up in the .blend. --icon-only skips the model build.
   - Starter definition (--sbc X.sbc --like <vanilla SubtypeId>): a new .sbc holding that vanilla block (same block
     type as yours) with SubtypeId (= --name), DisplayName, Model, Icon, CubeSize, Size, ModelOffset, MountPoints,
@@ -506,6 +506,15 @@ for name, tex in a["textures"].items():
         color = paint.outputs["Vector"]
     if color is not None:
         nt.links.new(color, bsdf.inputs["Base Color"])
+    if "alpha" in tex:
+        # Decals (DECAL_CUTOUT) and ALPHA_MASKED materials: cut out where the alpha mask is below one half
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = image(tex["alpha"], True)
+        cut = nt.nodes.new("ShaderNodeMath")
+        cut.operation = "GREATER_THAN"
+        cut.inputs[1].default_value = 0.5
+        nt.links.new(n.outputs["Color"], cut.inputs[0])
+        nt.links.new(cut.outputs["Value"], bsdf.inputs["Alpha"])
     if "ng" in tex:
         n = nt.nodes.new("ShaderNodeTexImage")
         n.image = image(tex["ng"], True)
@@ -1252,7 +1261,8 @@ def mirroring(tris: list, cells: int = 40) -> dict[str, list[tuple[str, float, f
 
 ICON_VIEW = (1.0, -1.0, 0.5)  # from the model towards the camera, Blender axes: front-left, about 20 degrees up
 ICON_TEXTURE_MAX = 1024  # px; enough for a 128 px icon
-ICON_SLOTS = {"ColorMetalTexture": "cm", "NormalGlossTexture": "ng", "AddMapsTexture": "add"}
+ICON_SLOTS = {"ColorMetalTexture": "cm", "NormalGlossTexture": "ng", "AddMapsTexture": "add",
+              "AlphamaskTexture": "alpha"}
 
 
 def material_library(mats: Path) -> dict[str, dict[str, str]]:
@@ -1469,9 +1479,21 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         write_xml(src / f"{m['name']}.xml", m["name"], m["materials"], lods, custom)
     out_text = run(["wine", str(MWMBUILDER_DIR / "MwmBuilder.exe"), "/f", f"/s:{winpath(src)}", f"/m:{name}*.fbx",
                     f"/o:{winpath(work / 'out')}", f"/x:{winpath(mats)}"], src, work / "mwmbuilder.log", env)
-    for line in out_text.splitlines():
+    # MwmBuilder puts a warning's text on the line after "WARNING:"; repeated messages are counted, not repeated
+    lines = out_text.splitlines()
+    seen: dict[str, int] = {}
+    for i, line in enumerate(lines):
         if re.search(r"not found|error|exception|warning", line, re.I) and "MESA-EGL" not in line:
-            print(f"  mwmbuilder: {line.strip()}")
+            text = line.strip()
+            if text.endswith("WARNING:") and i + 1 < len(lines):
+                text = lines[i + 1].strip()
+            key = re.sub(r"\(indices [^)]*\)", "", text)
+            if key not in seen:
+                print(f"  mwmbuilder: {text}")
+            seen[key] = seen.get(key, 0) + 1
+    for key, n in seen.items():
+        if n > 1:
+            print(f"  mwmbuilder: ({n} times) {key}")
     built = []
     for m in models:
         mwm = src / f"{m['name']}.mwm"

@@ -59,8 +59,13 @@ its own. The refinery has about 8 900 decal faces, the assembler about 4 600.
 - **On curved surfaces** a decal is cut into many small faces that follow the surface (median decal face 1–50 cm²).
 - `Colorable` variants take the block's paint colour; `Darker` ones stay dark.
 
-Not verified: which UV rectangle holds which motif (it has to be read off the atlas or from vanilla models' decal
-UVs), and whether MwmBuilder needs anything beyond the material name for a decal (not yet built here).
+- **Building one.** A decal needs nothing beyond the material name (`MaterialRef`) and UVs inside its motif's
+  rectangle: `tools/mwm_build.py` builds decals of `Atlas3_*` and `Paneling*` with no warning (verified here; not yet
+  checked in game). The motif rectangles, measured on the alpha masks, are named in `tools/blender_parts/decals.py`;
+  the three `Atlas3_*` materials share one layout, as do `PanelingColorable`, `PanelingDarker` and `Decals`.
+- **Emissive.** The `Emissive` material's atlas (`EmissiveAtlas_add`) has an even emissive channel (about 0.35
+  everywhere), so any UV glows the same; its colour map has scan lines in the upper half and a smooth glow in the
+  lower half (verified here by converting the textures).
 
 ## Using vanilla models as references
 
@@ -71,3 +76,9 @@ UVs), and whether MwmBuilder needs anything beyond the material name for a decal
   so copying meshes into it is avoided rather than argued.
 - To study one: `python3 tools/mwm_import.py --block <SubtypeId> --out <scratch>.blend`, then render it with each
   material in its own colour to see where accents and decals sit.
+
+## The parts library
+
+`tools/blender_parts/` recreates the details above as functions for scripted Blender models: rounded and
+weighted-normal shading on every mesh, pipe runs with bends and flanges, panel grids, hatches, vents, walkways, lights
+and decals ([tools/README.md](../../tools/README.md)). Its `showcase.py` builds a test block that uses all of them.
