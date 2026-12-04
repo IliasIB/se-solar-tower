@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (mod created, design decided, plan written)
+**Last updated:** 2026-12-04 (mod created, design decided, plan written, pushed)
 
 ## State
 
@@ -46,3 +46,6 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 
 General knowledge or tool fixes found in this mod that belong in the framework (`kb/`, `tools/`, `templates/`).
 Carry them over with `tools/framework_sync.py push` when the user asks.
+
+- `kb/sbc.md#how-definitions-link`: how research groups and research blocks link; vanilla group 27 = all solar panels
+  and wind turbines (merge behaviour not verified).
