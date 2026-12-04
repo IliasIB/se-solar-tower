@@ -64,12 +64,13 @@ highlight).
    nodes with `_cm`/`_ng`/`_add`/`_alphamask` images (sources in `art/`) and pass `--textures
    <Project>/Content/Textures/Models/<…>`; the tool converts them with texconv (the tool's docstring has the
    details). Mountpoints: flat meshes (planes) on the block's outer faces in a top-level `MountPoints`
-   collection ([sbc.md](sbc.md#mountpoints)); the tool prints `<Size>` and `<MountPoints>`.
+   collection ([sbc.md](sbc.md#mountpoints)); the tool prints `<Size>`, `<MirroringX/Y/Z>` ([sbc.md](sbc.md#mirroring))
+   and `<MountPoints>`.
 3. `python3 tools/mwm_build.py art/<X>.blend --name <SubtypeId> --out <Project>/Content/Models/<…>`. On failure
    it keeps the work folder with every step's log. `python3 tools/mwm_info.py <out>/<SubtypeId>.mwm` shows what
    arrived: materials, sections, dummies with their box sizes, LODs.
-4. Point the block's `<Model>` at the `.mwm` (and paste the `<BuildProgressModels>`, `<Size>` and `<MountPoints>`
-   the tool prints) and finish the definition: steps 3–5 of
+4. Point the block's `<Model>` at the `.mwm` (and paste the `<BuildProgressModels>`, `<Size>`, `<Mirroring…>` and
+   `<MountPoints>` the tool prints) and finish the definition: steps 3–5 of
    [Add a block with a custom model](#add-a-block-with-a-custom-model).
 
 ## Rebalance a vanilla definition

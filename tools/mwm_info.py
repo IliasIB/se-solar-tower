@@ -108,15 +108,18 @@ def read_material(r: Reader, version: int) -> dict:
     return mat
 
 
-def read_parts(r: Reader, version: int) -> list[dict]:
+def read_parts(r: Reader, version: int, geometry: bool = False) -> list[dict]:
     parts = []
     for _ in range(r.i32()):
         r.i32()  # material hash: not used by the game (kb/model-pipeline/mwmbuilder.md)
         if version < 1052001:
             r.i32()
         n = r.i32()
-        r.p += 4 * n  # indices
+        indices = list(struct.unpack_from(f"<{n}i", r.d, r.p)) if geometry else None
+        r.p += 4 * n
         part = {"triangles": n // 3, "material": read_material(r, version) if r.boolean() else None}
+        if geometry:
+            part["indices"] = indices
         parts.append(part)
     return parts
 
@@ -154,7 +157,18 @@ def read_lods(r: Reader) -> list[dict]:
     return out
 
 
-def parse(data: bytes) -> dict:
+def read_vertices(r: Reader) -> list[tuple[float, float, float]]:
+    """Positions: HalfVector4 (x, y, z, scale), position = scale * (x, y, z) (decompiled VRage.dll,
+    VRage.Import.PositionPacker.UnpackPosition)."""
+    n = r.i32()
+    raw = struct.unpack_from(f"<{4 * n}e", r.d, r.p)
+    r.p += 8 * n
+    return [(raw[i] * raw[i + 3], raw[i + 1] * raw[i + 3], raw[i + 2] * raw[i + 3]) for i in range(0, 4 * n, 4)]
+
+
+def parse(data: bytes, geometry: bool = False) -> dict:
+    """The model's tags as a dict. With geometry, also "vertices" and each part's "indices" (not followed into a
+    GeometryDataAsset file; use load_geometry for that)."""
     r = Reader(data)
     info: dict = {"header": r.string()}
     if info["header"] != "Debug":  # every model starts with the "Debug" tag (MyImporterConstants.TAG_DEBUG)
@@ -188,7 +202,9 @@ def parse(data: bytes) -> dict:
         if t := at(tag):
             info[key] = t.f32()
     if t := at("MeshParts"):
-        info["parts"] = read_parts(t, version)
+        info["parts"] = read_parts(t, version, geometry)
+    if geometry and (t := at("Vertices")):
+        info["vertices"] = read_vertices(t)
     if t := at("Sections"):
         info["sections"] = read_sections(t)
     if t := at("Dummies"):
@@ -262,6 +278,23 @@ def add_references(path: Path, info: dict) -> bool:
             lod["file"] = str(found) if found else None
             ok &= found is not None
     return ok
+
+
+def load_geometry(path: Path) -> list[tuple[str | None, tuple, tuple, tuple]]:
+    """Triangles (material name, v0, v1, v2) of a model, in model space, metres; follows GeometryDataAsset."""
+    info = parse(path.read_bytes(), geometry=True)
+    if "parts" not in info and info.get("geometry_asset"):
+        found = resolve(path, info["geometry_asset"])
+        if found is None:
+            raise ValueError(f"geometry file {info['geometry_asset']} not found")
+        info = parse(found.read_bytes(), geometry=True)
+    verts = info.get("vertices", [])
+    tris = []
+    for part in info.get("parts", []):
+        mat = part["material"]["name"] if part["material"] else None
+        idx = part["indices"]
+        tris += [(mat, verts[idx[i]], verts[idx[i + 1]], verts[idx[i + 2]]) for i in range(0, len(idx) - 2, 3)]
+    return tris
 
 
 def show(value: str) -> str:

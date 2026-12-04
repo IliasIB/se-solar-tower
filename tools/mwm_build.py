@@ -39,6 +39,9 @@ What the .blend must look like:
     (which must be centred on the origin) and --grid. Custom properties Default, Enabled, ExclusionMask,
     PropertiesMask, PressurizedWhenOpen, PressurizedWhenClosed, CouplingTag, AllowCouplingWithItself become the
     attributes of the same name (kb/sbc.md#mountpoints).
+  - Mirroring: for a block (not --subpart) the tool works out MirroringX/Y/Z from the main model's surface: the
+    rotation that best makes it look like its mirror image across each axis (kb/sbc.md#mirroring). It warns when
+    none does well; such a block needs a mirrored variant named in <MirroringBlock>.
   - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m (--grid small: 0.5 m).
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
@@ -54,8 +57,8 @@ Usage:
     python3 tools/mwm_build.py art/Box.blend --out … --textures MyMod/Content/Textures/Models/ABC  # custom materials
 
 Writes: the .mwm files into --out, converted .dds files into --textures (overwriting those of the same name), and prints the BuildProgressModels for
-the block definition when there are build stages, and its Size and MountPoints when there is a MountPoints
-collection; a work folder in the system temp dir (deleted
+the block definition when there are build stages, and its Size, MirroringX/Y/Z and (with a MountPoints
+collection) MountPoints; a work folder in the system temp dir (deleted
 unless --keep or the build fails), and the downloads in tools/.cache/. Exit code 0 = .mwm written, 1 = a step
 failed, 2 = bad usage or missing setup. Environment: SE_WINE_PREFIX (default ~/.local/share/se-modding/wine),
 BLENDER (default: blender on PATH). Standard library only.
@@ -313,6 +316,20 @@ main = next((m for m in models if m["bs"] == 0 and m["lod"] == 0), None)
 if main and main["visual"]:
     pts = [o.matrix_world @ Vector(c) for o in main["visual"] for c in o.bound_box]
     report["main_bounds"] = [[min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]]
+    # Triangles with their material, modifiers applied, for working out the block's mirroring.
+    deps = bpy.context.evaluated_depsgraph_get()
+    tris = []
+    for o in main["visual"]:
+        eo = o.evaluated_get(deps)
+        me = eo.to_mesh()
+        me.calc_loop_triangles()
+        mw = o.matrix_world
+        names = [s.material.name if s.material else None for s in eo.material_slots]
+        for lt in me.loop_triangles:
+            mat = names[lt.material_index] if lt.material_index < len(names) else None
+            tris.append([mat] + [list(mw @ me.vertices[i].co) for i in lt.vertices])
+        eo.to_mesh_clear()
+    report["main_tris"] = tris
 
 # Export settings from SEUT (export/seut_export_utils.py, export_to_fbxfile), except the scale: with the stock
 # exporter 0.01 gives true size (kb/model-pipeline/mwmbuilder.md). A subpart model is exported with
@@ -676,12 +693,96 @@ def mountpoints(mps: list[dict], size: tuple[int, int, int], grid: float) -> tup
     return out, errs, warns
 
 
-def mountpoints_snippet(size: tuple[int, int, int], mps: list[dict]) -> str:
-    lines = [f'<Size x="{size[0]}" y="{size[1]}" z="{size[2]}" />', "<MountPoints>"]
-    for mp in mps:
-        lines.append("    <MountPoint " + " ".join(f'{k}="{v}"' for k, v in mp["attrs"].items()) + " />")
-    lines.append("</MountPoints>")
+def definition_snippet(size: tuple[int, int, int], mirror: dict, mps: list[dict]) -> str:
+    lines = [f'<Size x="{size[0]}" y="{size[1]}" z="{size[2]}" />']
+    for axis, (name, score) in mirror.items():
+        lines.append(f"<Mirroring{axis}>{name}</Mirroring{axis}>  <!-- {score:.2f} of the surface matches -->")
+    if mps:
+        lines.append("<MountPoints>")
+        for mp in mps:
+            lines.append("    <MountPoint " + " ".join(f'{k}="{v}"' for k, v in mp["attrs"].items()) + " />")
+        lines.append("</MountPoints>")
     return "\n".join(lines)
+
+
+def _rot(axis: int, quarter: int) -> tuple:
+    """VRageMath Matrix.CreateRotationX/Y/Z for quarter * 90 degrees (row-vector convention), as an integer 3x3."""
+    c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][quarter % 4]
+    if axis == 0:
+        return ((1, 0, 0), (0, c, s), (0, -s, c))
+    if axis == 1:
+        return ((c, 0, -s), (0, 1, 0), (s, 0, c))
+    return ((c, s, 0), (-s, c, 0), (0, 0, 1))
+
+
+def _mul(a: tuple, b: tuple) -> tuple:
+    return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+
+
+# The rotation the game gives a mirrored copy for each MySymmetryAxisEnum value, in the block's own axes
+# (decompiled Sandbox.Game.dll, MyCubeBuilderGizmo.MirrorGizmoSpace; "A then B" is
+# CreateRotationB * CreateRotationA * blockMatrix). Half = -90 degrees, MinusHalf = +90; the first value of each
+# compound is a 180 degree turn. The Offset* values also move the copy and are not offered.
+_X, _Y, _Z = 0, 1, 2
+_ID = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+MIRROR_ENUMS: dict[str, tuple] = {"None": _ID, "X": _rot(_X, 2), "Y": _rot(_Y, 2), "Z": _rot(_Z, 2),
+                                  "HalfX": _rot(_X, -1), "HalfY": _rot(_Y, -1), "HalfZ": _rot(_Z, -1),
+                                  "MinusHalfX": _rot(_X, 1), "MinusHalfY": _rot(_Y, 1), "MinusHalfZ": _rot(_Z, 1)}
+for _first in "XYZ":
+    for _name, _then in (("HalfY", _rot(_Y, 1)), ("HalfX", _rot(_X, -1)), ("HalfZ", _rot(_Z, -1)),
+                         ("MinusHalfZ", _rot(_Z, 1)), ("MinusHalfX", _rot(_X, 1))):
+        MIRROR_ENUMS[_first + _name] = _mul(_then, _rot("XYZ".index(_first), 2))
+
+
+MIRROR_GOOD = 0.9  # below this share of matching surface cells, no rotation is a convincing mirror image
+MIRROR_MIN_CELLS = 20  # materials covering fewer cells are too small to judge
+
+
+def surface_cells(tris: list, cell: float) -> set:
+    """(material, i, j, k) of every cell of size `cell` the model's surface passes through; tris in model space."""
+    out = set()
+    step = cell / 2
+    for mat, a, b, c in tris:
+        edges = [math.dist(a, b), math.dist(b, c), math.dist(c, a)]
+        n = max(1, math.ceil(max(edges) / step))
+        for i in range(n + 1):
+            for j in range(n + 1 - i):
+                u, v = i / n, j / n
+                w = 1 - u - v
+                out.add((mat,) + tuple(round((u * a[k] + v * b[k] + w * c[k]) / cell) for k in range(3)))
+    return out
+
+
+def mirroring(tris: list, cells: int = 40) -> dict[str, list[tuple[str, float, float, str | None]]]:
+    """For each block axis (MirroringX/Y/Z): the MySymmetryAxisEnum values ranked by how well the rotated block
+    matches its mirror image across that axis: (name, score, worst material's score, that material). The score is
+    the intersection over union of the surface cells, materials kept apart; the worst material's score catches a
+    small detail (a screen, a marking) that ends up on the wrong side. tris: (material, v0, v1, v2), model space."""
+    ext = max(abs(v[k]) for t in tris for v in t[1:] for k in range(3)) or 1.0
+    s = surface_cells(tris, 2 * ext / cells)
+    uniq: dict[tuple, str] = {}
+    for name, m in MIRROR_ENUMS.items():
+        uniq.setdefault(m, name)  # several values give the same rotation; keep the first (simplest) name
+    result = {}
+    for axis in range(3):
+        mirrored = {(c[0],) + tuple(-c[k + 1] if k == axis else c[k + 1] for k in range(3)) for c in s}
+        scores = []
+        for m, name in uniq.items():
+            rotated = {(c[0],) + tuple(sum(c[1 + i] * m[i][j] for i in range(3)) for j in range(3)) for c in s}
+            inter, union = rotated & mirrored, rotated | mirrored
+            worst, worst_mat = 1.0, None
+            for mat in {c[0] for c in s}:
+                u = sum(1 for c in union if c[0] == mat)
+                if u >= MIRROR_MIN_CELLS:
+                    share = sum(1 for c in inter if c[0] == mat) / u
+                    if share < worst:
+                        worst, worst_mat = share, mat
+            scores.append((name, len(inter) / len(union), worst, worst_mat))
+        # Best overall first; between near-equal ones the one that keeps every material in place; stable sort, so a
+        # full tie keeps the simpler name.
+        scores.sort(key=lambda x: (-round(x[1], 2), -round(x[2], 2)))
+        result["XYZ"[axis]] = scores
+    return result
 
 
 def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures_out: Path | None,
@@ -725,18 +826,28 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         rep["errors"] += errs
         for n, params in custom.items():
             print(f"  custom material {n}: " + ", ".join(f"{k}={v}" for k, v in params.items()))
-    mp_list, size = [], None
-    if rep.get("mountpoints"):
-        if subpart:
-            rep["errors"].append("mountpoints belong to the block's main model, not a subpart")
-        elif not rep.get("main_bounds"):
-            rep["errors"].append("mountpoints need a main model to take the block size from")
-        else:
-            size, w = block_size(rep["main_bounds"], grid)
+    mp_list, size, mirror = [], None, {}
+    if subpart and rep.get("mountpoints"):
+        rep["errors"].append("mountpoints belong to the block's main model, not a subpart")
+    elif not subpart and rep.get("main_bounds"):
+        size, w = block_size(rep["main_bounds"], grid)
+        if rep.get("mountpoints"):
             mp_list, e, w2 = mountpoints(rep["mountpoints"], size, grid)
             rep["errors"] += e
-            for x in w + w2:
-                print(f"  warning: {x}")
+            w += w2
+        if rep.get("main_tris"):
+            tris = [(t[0],) + tuple(blender_to_model(v) for v in t[1:]) for t in rep["main_tris"]]
+            for axis, ranked in mirroring(tris).items():
+                best, score, worst, worst_mat = ranked[0]
+                mirror[axis] = (best, score)
+                if score < MIRROR_GOOD or worst < MIRROR_GOOD:
+                    detail = (f"{score:.2f} of the surface matches" if score < MIRROR_GOOD else
+                              f"material {worst_mat} matches only {worst:.2f}")
+                    w.append(f"Mirroring{axis}: no rotation makes the block look like its mirror image across "
+                             f"{axis} (best {best}: {detail}); an exact mirror needs a mirrored copy of the block, "
+                             f"named in <MirroringBlock>")
+        for x in w:
+            print(f"  warning: {x}")
     if any(m["lods"] for m in models) and models_rel(out) is None:
         rep["errors"].append(f"{out} is not under a Models/ folder; LOD references would not resolve in game")
     if rep["errors"]:
@@ -795,8 +906,8 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
     stages = sum(1 for m in models if m["bs"] and not m["lod"])
     if stages:
         print("build stages for the block definition:\n" + build_progress_snippet(rel, name, stages))
-    if mp_list:
-        print("size and mountpoints for the block definition:\n" + mountpoints_snippet(size, mp_list))
+    if size:
+        print("for the block definition:\n" + definition_snippet(size, mirror, mp_list))
     return written
 
 

@@ -150,4 +150,35 @@ showed them in F11 debug draw where its markers were, attached only there, and a
 - `tools/mwm_build.py` writes the `<MountPoints>` (and `<Size>`) from rectangles in a `MountPoints` collection
   ([procedures.md](procedures.md#build-a-model-on-linux)).
 
+## Mirroring
+
+With symmetry mode on, the game places a copy of each block on the far side of the mirror plane. A block cannot
+be truly mirrored, only rotated, so the definition says which rotation makes the copy look like a mirror image:
+`<MirroringX>`, `<MirroringY>`, `<MirroringZ>` apply when the mirror plane is perpendicular to the block's own X
+(right), Y (up) or Z (back) axis, whichever way the block was placed (decompiled `Sandbox.Game.dll`,
+`MyCubeBuilderGizmo.MirrorGizmoSpace`, game build 26815036). Default `None`: the copy keeps the original's
+orientation.
+
+| Value | Rotation of the copy, about the block's own axes |
+|---|---|
+| `X`, `Y`, `Z` | 180° about that axis |
+| `HalfX`, `HalfY`, `HalfZ` | −90° about that axis |
+| `MinusHalfX`, `MinusHalfY`, `MinusHalfZ` | +90° about that axis |
+| `<A>HalfY` (e.g. `XHalfY`) | 180° about A, then +90° about Y |
+| `<A>HalfX`, `<A>HalfZ` | 180° about A, then −90° about X or Z |
+| `<A>MinusHalfX`, `<A>MinusHalfZ` | 180° about A, then +90° about X or Z |
+| `OffsetX`, `YThenOffsetX`, `ZThenOffsetX`, `…Odd` | as named, and the copy is also moved; not covered here |
+
+Several values give the same rotation (`YHalfY` = `HalfY`). A block whose mirror image no rotation can produce
+(anything with a handedness, a screen on one side) needs a mirrored copy of itself as a second definition, named
+in `<MirroringBlock>`; the game then places that block instead.
+
+- `tools/mwm_build.py` works the three values out from the model: it reflects the model's surface (materials kept
+  apart) across each axis and prints the rotation that matches best, with how much matches, and warns when none
+  does. On 200 random vanilla blocks without a `<MirroringBlock>`, vanilla's value matched as well as the best on
+  539 of 600 axes, and 60 of 63 quarter-turn values; most of the rest are the `None`/`Z`/`Y` (X/Y/Z) set vanilla
+  uses on 122 of those 200 blocks, often where another value fits the shape better (verified here; wheels and
+  pistons look like deliberate choices). In game: a corner block (floor and two walls) with the printed
+  `HalfY`/`XHalfY`/`MinusHalfY` mirrored correctly across all three planes in several orientations (verified here).
+
 Snippets for these files are in `templates/sbc/`.
