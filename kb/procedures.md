@@ -66,11 +66,12 @@ highlight).
    details). Mountpoints: flat meshes (planes) on the block's outer faces in a top-level `MountPoints`
    collection ([sbc.md](sbc.md#mountpoints)); the tool prints `<Size>`, `<MirroringX/Y/Z>` ([sbc.md](sbc.md#mirroring))
    and `<MountPoints>`.
-3. `python3 tools/mwm_build.py art/<X>.blend --name <SubtypeId> --out <Project>/Content/Models/<…>`. On failure
+3. `python3 tools/mwm_build.py art/<X>.blend --name <SubtypeId> --out <Project>/Content/Models/<…> --icon
+   <Project>/Content/Textures/GUI/Icons/<SubtypeId>.dds` (`--icon-only` to iterate on the icon). On failure
    it keeps the work folder with every step's log. `python3 tools/mwm_info.py <out>/<SubtypeId>.mwm` shows what
    arrived: materials, sections, dummies with their box sizes, LODs.
-4. Point the block's `<Model>` at the `.mwm` (and paste the `<BuildProgressModels>`, `<Size>`, `<Mirroring…>` and
-   `<MountPoints>` the tool prints) and finish the definition: steps 3–5 of
+4. Point the block's `<Model>` at the `.mwm` (and paste the `<Icon>`, `<BuildProgressModels>`, `<Size>`,
+   `<Mirroring…>` and `<MountPoints>` the tool prints) and finish the definition: steps 3–5 of
    [Add a block with a custom model](#add-a-block-with-a-custom-model).
 
 ## Rebalance a vanilla definition

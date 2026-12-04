@@ -99,6 +99,11 @@ Model materials use up to four textures, named by suffix:
   ([model-pipeline/textures-audio.md](model-pipeline/textures-audio.md)).
 - Icons and LCD textures may be `.dds` or `.png`. A texture changed while the game runs can be reloaded from the
   F11 debug menu (Reload Textures) without reloading the world.
+- **Block icons** in vanilla are 128×128 `BC7_UNORM_SRGB` with all 8 mips (380 of 400 sampled; the rest DXT5),
+  transparent background, the block seen from its front-left and about 20° above, with mild perspective, framed so
+  it spans 96 px with a 16 px margin, paint shown as a light grey (verified here by reading the files, and by
+  matching renders: `tools/mwm_build.py --icon` reproduces the large cargo container's and the interior pillar's
+  icon framing to the pixel).
 
 ## Sounds
 

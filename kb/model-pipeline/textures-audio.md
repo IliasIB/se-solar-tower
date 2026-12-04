@@ -14,8 +14,10 @@ wine "$T/xWMAEncode.exe" in.wav out/in.xwm
 ```
 
 texconv prints `WARNING: using BC6H / BC7 CPU codec` with `-nogpu`; that is expected. It names the output
-`<input>.DDS` with an **upper-case extension** (verified here); add `-l` to get lower-case file names, matching the
-`.dds` the definitions use.
+`<input>.DDS` (or `.PNG`) with an **upper-case extension** (verified here); rename it to the `.dds` the
+definitions use. The game's texconv build has no `-l` (lower-case) option: its help does not list one, and
+passing it prints the usage text and converts nothing (verified here). Decoding works too: `-ft PNG` turns a
+game `.dds` (BC7 included) into a PNG that Blender can read (verified here).
 
 Native Linux alternatives, also not verified for SE: AMD Compressonator's CLI (BC7 encoding) for textures, and
 plain `.wav` (no conversion needed) for sounds ([assets.md](../assets.md#sounds)).

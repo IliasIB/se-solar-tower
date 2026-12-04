@@ -42,6 +42,11 @@ What the .blend must look like:
   - Mirroring: for a block (not --subpart) the tool works out MirroringX/Y/Z from the main model's surface: the
     rotation that best makes it look like its mirror image across each axis (kb/sbc.md#mirroring). It warns when
     none does well; such a block needs a mirrored variant named in <MirroringBlock>.
+  - Icon (--icon X.dds or X.png): the main model rendered with Blender (Cycles, CPU) the way vanilla icons look
+    (kb/assets.md#textures): front-left, about 20 degrees up, transparent, 128 px (rendered at 4x and averaged
+    down, which removes render noise), written as BC7 with mips.
+    Vanilla materials get the game's _cm/_ng/_add textures (converted to PNG once into tools/.cache/), paintable
+    parts a grey paint; other materials render as set up in the .blend. --icon-only skips the model build.
   - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m (--grid small: 0.5 m).
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
@@ -55,8 +60,11 @@ Usage:
     python3 tools/mwm_build.py art/Box.blend --name ABC_LG_Box --out … --keep   # keep the work folder
     python3 tools/mwm_build.py art/Door.blend --name ABC_LG_Door_Leaf --subpart --out …
     python3 tools/mwm_build.py art/Box.blend --out … --textures MyMod/Content/Textures/Models/ABC  # custom materials
+    python3 tools/mwm_build.py art/Box.blend --out … --icon MyMod/Content/Textures/GUI/Icons/ABC_Box.dds
+    python3 tools/mwm_build.py art/Box.blend --icon /tmp/box.png --icon-only    # just look at the icon
 
-Writes: the .mwm files into --out, converted .dds files into --textures (overwriting those of the same name), and prints the BuildProgressModels for
+Writes: the .mwm files into --out, converted .dds files into --textures (overwriting those of the same name), the icon
+to --icon, and prints the BuildProgressModels for
 the block definition when there are build stages, and its Size, MirroringX/Y/Z and (with a MountPoints
 collection) MountPoints; a work folder in the system temp dir (deleted
 unless --keep or the build fails), and the downloads in tools/.cache/. Exit code 0 = .mwm written, 1 = a step
@@ -73,6 +81,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -408,6 +417,192 @@ with open(a["report"], "w") as f:
     json.dump(report, f)
 '''
 
+ICON_SCRIPT = r'''
+import bpy, json, math, sys
+from mathutils import Vector
+a = json.loads(sys.argv[sys.argv.index("--") + 1])
+scene = bpy.context.scene
+keep = set(a["objects"])
+stack = [bpy.context.view_layer.layer_collection]
+while stack:  # every collection rendered; then only the main model's visual meshes
+    l = stack.pop()
+    l.exclude = False
+    l.collection.hide_render = False
+    stack.extend(l.children)
+for o in scene.objects:
+    o.hide_render = o.name not in keep
+objs = [o for o in scene.objects if o.name in keep]
+
+def image(path, data):
+    im = bpy.data.images.load(path, check_existing=True)
+    im.alpha_mode = "CHANNEL_PACKED"  # alpha is data (metalness, gloss), not transparency
+    if data:
+        im.colorspace_settings.name = "Non-Color"
+    return im
+
+# Vanilla materials: colour and metalness from _cm (RGB, A), roughness = 1 - gloss (_ng A), ambient occlusion from
+# _add R (kb/assets.md#textures). Other materials render as they are set up in the .blend.
+for name, tex in a["textures"].items():
+    m = bpy.data.materials.get(name)
+    if m is None:
+        continue
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    color = None
+    if "cm" in tex:
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = image(tex["cm"], False)
+        color = n.outputs["Color"]
+        nt.links.new(n.outputs["Alpha"], bsdf.inputs["Metallic"])
+    if "add" in tex and color is not None:
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = image(tex["add"], True)
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(n.outputs["Color"], sep.inputs["Color"])
+        ao = nt.nodes.new("ShaderNodeVectorMath")
+        ao.operation = "SCALE"
+        nt.links.new(color, ao.inputs[0])
+        nt.links.new(sep.outputs["Red"], ao.inputs["Scale"])
+        color = ao.outputs["Vector"]
+        # Paintable parts (_add alpha) get a grey paint: colour * (1 - A + A * paint), as the game tints them with
+        # the player's colour (approximation for the icon).
+        an = nt.nodes.new("ShaderNodeMath")
+        an.operation = "MULTIPLY_ADD"
+        nt.links.new(n.outputs["Alpha"], an.inputs[0])
+        an.inputs[1].default_value = a["paint"] - 1.0
+        an.inputs[2].default_value = 1.0
+        paint = nt.nodes.new("ShaderNodeVectorMath")
+        paint.operation = "SCALE"
+        nt.links.new(color, paint.inputs[0])
+        nt.links.new(an.outputs["Value"], paint.inputs["Scale"])
+        color = paint.outputs["Vector"]
+    if color is not None:
+        nt.links.new(color, bsdf.inputs["Base Color"])
+    if "ng" in tex:
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = image(tex["ng"], True)
+        inv = nt.nodes.new("ShaderNodeMath")
+        inv.operation = "SUBTRACT"
+        inv.inputs[0].default_value = 1.0
+        nt.links.new(n.outputs["Alpha"], inv.inputs[1])
+        nt.links.new(inv.outputs["Value"], bsdf.inputs["Roughness"])
+
+# Camera: the vanilla icon view, from the block's front-left and above (Blender -Y is Front, +X is Left), framed
+# on the model's vertices.
+pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
+lo = Vector([min(p[i] for p in pts) for i in range(3)])
+hi = Vector([max(p[i] for p in pts) for i in range(3)])
+centre = (lo + hi) / 2
+view = Vector(a["view"]).normalized()
+cd = bpy.data.cameras.new("IconCamera")
+cd.lens = a["lens"]
+cam = bpy.data.objects.new("IconCamera", cd)
+scene.collection.objects.link(cam)
+scene.camera = cam
+cam.rotation_euler = (-view).to_track_quat("-Z", "Y").to_euler()
+fwd = -view
+right = fwd.cross(Vector((0, 0, 1))).normalized()
+up = right.cross(fwd)
+half = math.tan(cd.angle / 2)
+
+def proj(d):
+    cp = centre + view * d
+    out = []
+    for p in pts:
+        v = p - cp
+        z = v.dot(fwd)
+        if z <= 1e-6:
+            return None
+        out.append((v.dot(right) / z, v.dot(up) / z))
+    return out
+
+def fits(d):
+    xy = proj(d)
+    if xy is None:
+        return False
+    xs, ys = [x for x, y in xy], [y for x, y in xy]
+    return max(max(xs) - min(xs), max(ys) - min(ys)) <= 2 * half * a["fill"]
+
+near, far = 0.01, 10000.0
+for _ in range(80):
+    mid = (near + far) / 2
+    near, far = (near, mid) if fits(mid) else (mid, far)
+cam.location = centre + view * far
+xy = proj(far)
+xs, ys = [x for x, y in xy], [y for x, y in xy]
+cd.shift_x = (max(xs) + min(xs)) / 2 / (2 * half)  # centre the model in the frame
+cd.shift_y = (max(ys) + min(ys)) / 2 / (2 * half)
+cd.clip_end = far * 10
+
+# Light: surroundings light above and dark below (so metal shows a gradient, not a flat grey), a key light from
+# the upper front-left and a weaker one from the back right.
+world = bpy.data.worlds.new("IconWorld")
+scene.world = world
+world.use_nodes = True
+wn = world.node_tree.nodes
+bg = wn.get("Background")
+tc = wn.new("ShaderNodeTexCoord")
+sep = wn.new("ShaderNodeSeparateXYZ")
+ramp = wn.new("ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].position = 0.35
+ramp.color_ramp.elements[0].color = (0.08, 0.08, 0.09, 1)
+ramp.color_ramp.elements[1].position = 0.75
+ramp.color_ramp.elements[1].color = (0.9, 0.9, 0.92, 1)
+mr = wn.new("ShaderNodeMapRange")  # direction z from -1..1 to 0..1
+mr.inputs["From Min"].default_value = -1.0
+world.node_tree.links.new(tc.outputs["Generated"], sep.inputs[0])
+world.node_tree.links.new(sep.outputs["Z"], mr.inputs["Value"])
+world.node_tree.links.new(mr.outputs["Result"], ramp.inputs["Fac"])
+world.node_tree.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+bg.inputs["Strength"].default_value = a["light"]
+for nm, rot, energy in (("Key", (math.radians(50), 0, math.radians(-150)), 3.0),
+                        ("Fill", (math.radians(60), 0, math.radians(40)), 1.0)):
+    ld = bpy.data.lights.new(nm, "SUN")
+    ld.energy = energy
+    lo_ = bpy.data.objects.new(nm, ld)
+    lo_.rotation_euler = rot
+    scene.collection.objects.link(lo_)
+
+r = scene.render
+r.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = a["samples"]
+scene.cycles.use_denoising = False
+r.film_transparent = True
+ss = a["supersample"]
+r.resolution_x = r.resolution_y = a["size"] * ss
+r.resolution_percentage = 100
+r.image_settings.file_format = "PNG"
+r.image_settings.color_mode = "RGBA"
+try:
+    scene.view_settings.view_transform = "Standard"
+except TypeError:
+    pass
+big = a["png"] + ".big.png"
+r.filepath = big
+bpy.ops.render.render(write_still=True)
+
+# Supersampling: average each ss x ss block, alpha premultiplied so the transparent background leaves no dark
+# fringe. Removes the per-pixel noise and texture aliasing a render at the final size has.
+import numpy as np
+im = bpy.data.images.load(big)
+n = a["size"]
+px = np.array(im.pixels[:], dtype=np.float32).reshape(n * ss, n * ss, 4)
+px[..., :3] *= px[..., 3:4]
+px = px.reshape(n, ss, n, ss, 4).mean(axis=(1, 3))
+alpha = px[..., 3:4]
+px[..., :3] = np.where(alpha > 1e-6, px[..., :3] / np.maximum(alpha, 1e-6), 0)
+out = bpy.data.images.new("Icon", n, n, alpha=True)
+out.pixels[:] = px.ravel()
+out.filepath_raw = a["png"]
+out.file_format = "PNG"
+out.save()
+'''
+
 
 class Fail(Exception):
     pass
@@ -693,8 +888,9 @@ def mountpoints(mps: list[dict], size: tuple[int, int, int], grid: float) -> tup
     return out, errs, warns
 
 
-def definition_snippet(size: tuple[int, int, int], mirror: dict, mps: list[dict]) -> str:
-    lines = [f'<Size x="{size[0]}" y="{size[1]}" z="{size[2]}" />']
+def definition_snippet(size: tuple[int, int, int], mirror: dict, mps: list[dict], icon: str | None = None) -> str:
+    lines = [f"<Icon>{icon}</Icon>"] if icon else []
+    lines.append(f'<Size x="{size[0]}" y="{size[1]}" z="{size[2]}" />')
     for axis, (name, score) in mirror.items():
         lines.append(f"<Mirroring{axis}>{name}</Mirroring{axis}>  <!-- {score:.2f} of the surface matches -->")
     if mps:
@@ -785,8 +981,103 @@ def mirroring(tris: list, cells: int = 40) -> dict[str, list[tuple[str, float, f
     return result
 
 
+ICON_VIEW = (1.0, -1.0, 0.5)  # from the model towards the camera, Blender axes: front-left, about 20 degrees up
+ICON_TEXTURE_MAX = 1024  # px; enough for a 128 px icon
+ICON_SLOTS = {"ColorMetalTexture": "cm", "NormalGlossTexture": "ng", "AddMapsTexture": "add"}
+
+
+def material_library(mats: Path) -> dict[str, dict[str, str]]:
+    """Material name -> its parameters, from the Mod SDK's material XML files."""
+    lib: dict[str, dict[str, str]] = {}
+    for xml in mats.glob("*.xml"):
+        try:
+            root = ET.parse(xml).getroot()
+        except ET.ParseError:
+            continue
+        for m in root.iter("Material"):
+            lib.setdefault(m.get("Name", ""), {p.get("Name", ""): (p.text or "").strip() for p in m.iter("Parameter")})
+    return lib
+
+
+def texconv_exe() -> Path:
+    tools = se_paths.find().get("game_tools")
+    exe = tools / "TexturePacking/Tools/texconv.exe" if tools else None
+    if exe is None or not exe.is_file():
+        raise Fail("texconv.exe not found in the game's Tools folder (kb/model-pipeline/textures-audio.md)")
+    return exe
+
+
+def icon_textures(materials: list[str], mats: Path, work: Path, env: dict) -> dict[str, dict[str, str]]:
+    """PNG copies of the game textures of the vanilla materials, for Blender (which cannot read BC7). Converted
+    once with texconv into tools/.cache/icon-textures/."""
+    import mwm_info  # noqa: E402 (resolves game paths case-insensitively)
+    lib = material_library(mats)
+    content = se_paths.find().get("content")
+    out: dict[str, dict[str, str]] = {}
+    for name in materials:
+        params = lib.get(name)
+        if not params or content is None:
+            continue
+        for param, slot in ICON_SLOTS.items():
+            rel = params.get(param)
+            src = mwm_info.find_ci(content, rel) if rel else None
+            if src is None:
+                continue
+            dest_dir = CACHE / "icon-textures" / Path(rel.replace("\\", "/")).parent
+            png = dest_dir / (src.stem + ".png")
+            if not png.is_file():
+                dest_dir.mkdir(parents=True, exist_ok=True)
+                h, w = struct.unpack_from("<II", src.read_bytes()[:20], 12)  # DDS header: height, width
+                scale = min(1.0, ICON_TEXTURE_MAX / max(w, h, 1))  # game textures are up to 4096 px
+                run(["wine", str(texconv_exe()), "-ft", "PNG", "-w", str(max(1, int(w * scale))), "-h",
+                     str(max(1, int(h * scale))), "-y", "-o", winpath(dest_dir), winpath(src)], work,
+                    work / f"texconv_icon_{src.stem}.log", env)
+                upper = dest_dir / (src.stem + ".PNG")  # texconv writes an upper-case extension
+                if upper.is_file():
+                    upper.replace(png)
+            if png.is_file():
+                out.setdefault(name, {})[slot] = str(png)
+    return out
+
+
+def render_icon(blend: Path, icon: Path, objects: list[str], materials: list[str], size: int, work: Path,
+                env: dict) -> None:
+    """Render the block icon with Blender (Cycles, CPU) and write it as .png, or as a BC7 .dds with mips."""
+    print("icon: game textures for " + (", ".join(materials) or "-"))
+    textures = icon_textures(materials, materials_dir(), work, env)
+    png = work / "icon.png"
+    script = work / "icon.py"
+    script.write_text(ICON_SCRIPT)
+    args = json.dumps({"objects": objects, "textures": textures, "png": str(png), "size": size,
+                       "view": ICON_VIEW, "lens": 50, "fill": 0.75, "samples": 32, "paint": 0.5,
+                       "light": 1.4, "supersample": 4})
+    print("icon: Blender render")
+    run([blender_exe(), "-b", "--factory-startup", str(blend), "--python", str(script), "--", args], work,
+        work / "icon.log")
+    if not png.is_file():
+        raise Fail(f"Blender rendered no icon; output in {work / 'icon.log'}")
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    if icon.suffix.lower() == ".png":
+        shutil.copyfile(png, icon)
+        return
+    # The format vanilla icons use: BC7_UNORM_SRGB with all mips (verified on the game's icons).
+    run(["wine", str(texconv_exe()), "-nogpu", "-ft", "DDS", "-f", "BC7_UNORM_SRGB", "-sepalpha", "-sRGB", "-y",
+         "-o", winpath(work), winpath(png)], work, work / "texconv_icon.log", env)
+    dds = next((p for p in (work / "icon.DDS", work / "icon.dds") if p.is_file()), None)
+    if dds is None:
+        raise Fail(f"texconv wrote no icon .dds; output in {work / 'texconv_icon.log'}")
+    shutil.copyfile(dds, icon)
+
+
+def icon_rel(icon: Path) -> str | None:
+    """The <Icon> path: from the icon's last Textures/ folder on, with backslashes."""
+    parts = icon.resolve().parts
+    idx = [i for i, p in enumerate(parts) if p.lower() == "textures"]
+    return "\\".join(parts[idx[-1]:]) if idx else None
+
+
 def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures_out: Path | None,
-          grid: float = 2.5) -> list[Path]:
+          grid: float = 2.5, icon: Path | None = None, icon_only: bool = False, icon_size: int = 128) -> list[Path]:
     prefix = wine_prefix()
     mats = materials_dir()
     env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
@@ -820,7 +1111,8 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
     if rep["placeholders"]:
         print(f"  placeholder diffuse image added for: {', '.join(rep['placeholders'])}")
     used = {mat for m in models for mat in m["materials"]}
-    if not rep["errors"]:
+    custom: dict = {}
+    if not rep["errors"] and not icon_only:  # the icon renders custom materials as set up in the .blend
         custom, errs = custom_materials(rep["material_info"], used, known_materials(mats), mats, textures_out,
                                         work, env)
         rep["errors"] += errs
@@ -852,6 +1144,12 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         rep["errors"].append(f"{out} is not under a Models/ folder; LOD references would not resolve in game")
     if rep["errors"]:
         raise Fail("; ".join(rep["errors"]))
+    main = next((m for m in models if m["bs"] == 0 and m["lod"] == 0), None)
+    if icon_only:
+        render_icon(blend, icon, main["visual"], main["materials"], icon_size, work, env)
+        if size:
+            print("for the block definition:\n" + definition_snippet(size, mirror, mp_list, icon_rel(icon)))
+        return [icon]
     for m in models:
         if not (src / f"{m['name']}.fbx").is_file():
             raise Fail(f"no FBX written for {m['name']}; output in {work / 'blender.log'}")
@@ -906,8 +1204,11 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
     stages = sum(1 for m in models if m["bs"] and not m["lod"])
     if stages:
         print("build stages for the block definition:\n" + build_progress_snippet(rel, name, stages))
+    if icon:
+        render_icon(blend, icon, main["visual"], main["materials"], icon_size, work, env)
+        written.append(icon)
     if size:
-        print("for the block definition:\n" + definition_snippet(size, mirror, mp_list))
+        print("for the block definition:\n" + definition_snippet(size, mirror, mp_list, icon_rel(icon) if icon else None))
     return written
 
 
@@ -923,6 +1224,10 @@ def main() -> int:
                     help="folder (inside the mod's Textures/) for .dds files converted from a custom material's images")
     ap.add_argument("--grid", choices=GRID, default="large",
                     help="grid size of the block, for its Size and mountpoints (default: large, 2.5 m cells)")
+    ap.add_argument("--icon", type=Path,
+                    help="also render the block icon to this .png or .dds (inside the mod's Textures/)")
+    ap.add_argument("--icon-only", action="store_true", help="render only the icon (no .mwm; --out not needed)")
+    ap.add_argument("--icon-size", type=int, default=128, help="icon size in pixels (default 128, as vanilla)")
     ap.add_argument("--keep", action="store_true", help="keep the work folder with the FBX, XML, .hkt and logs")
     ap.add_argument("--check", action="store_true", help="only report which prerequisites are present")
     a = ap.parse_args()
@@ -932,6 +1237,12 @@ def main() -> int:
         for what, ok, detail in rows:
             print(f"{'ok ' if ok else 'MISSING'}  {what}: {detail}")
         return 0 if all(ok for what, ok, _ in rows if not what.startswith("cache:")) else 2
+    if a.icon_only and not a.icon:
+        ap.error("--icon-only needs --icon")
+    if a.icon and a.icon.suffix.lower() not in (".png", ".dds"):
+        ap.error("--icon: give a .png or .dds file")
+    if a.icon_only and not a.out:
+        a.out = Path(tempfile.gettempdir()) / "Models"  # not written; only names the work folder's layout
     if not a.blend or not a.out:
         ap.error("give a .blend and --out (or --check)")
     if not a.blend.is_file():
@@ -945,7 +1256,9 @@ def main() -> int:
         ap.error(f"model name {name!r}: use letters, digits, _ . - only")
     if a.textures and textures_rel(a.textures) is None:
         ap.error(f"--textures {a.textures}: must be inside a Textures/ folder (models store paths from there on)")
-    if models_rel(a.out) is None:
+    if a.icon and icon_rel(a.icon) is None:
+        print(f"warning: --icon {a.icon} is not under a Textures/ folder", file=sys.stderr)
+    if models_rel(a.out) is None and not a.icon_only:
         print(f"warning: {a.out} is not under a Models/ folder; the game expects .mwm files there", file=sys.stderr)
 
     try:
@@ -955,7 +1268,8 @@ def main() -> int:
         return 2
     work = Path(tempfile.mkdtemp(prefix=f"mwm_build_{name}_"))
     try:
-        written = build(a.blend.resolve(), name, a.out, work, a.subpart, a.textures, GRID[a.grid])
+        written = build(a.blend.resolve(), name, a.out, work, a.subpart, a.textures, GRID[a.grid],
+                        a.icon, a.icon_only, a.icon_size)
     except Fail as e:
         print(f"FAILED: {e}\nwork folder kept: {work}", file=sys.stderr)
         return 1
