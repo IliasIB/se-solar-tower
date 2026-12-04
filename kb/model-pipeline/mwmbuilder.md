@@ -55,6 +55,10 @@ Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model st
   right (verified here by reading the FBX and the `.mwm` back). The cause is not known. `tools/mwm_build.py` warns
   when a part's normals mostly face away from their triangles. In game the user saw nothing wrong with that block
   (lighting of the part not looked at separately; not verified).
+- **Every mesh needs a UV map.** A mesh made with `bmesh` or from raw vertices has none; MwmBuilder then logs
+  `ERROR` from `MyModelBuilder.LogUVError` and writes no `.mwm` (verified here). Blender's primitives come with UVs;
+  for generated meshes a box projection is enough for tiling vanilla materials (verified here in game: the
+  heliostat of the Quasar Solar Towers mod, 1 UV unit per 1.25 m, looked right to the user).
 - **Collision** goes in as `<Name>.hkt` next to `<Name>.fbx`: MwmBuilder embeds it if it exists
   (decompiled `ProgramContext.ReadExternalFile`; verified here: the 8.7 kB `.hkt` appeared byte for byte in the
   `.mwm`). Without it the model has no collision shape. See [Collision under Wine](collision.md).
@@ -104,5 +108,14 @@ in place and facing the right way, no errors in the log).
   --matrix`), so the two cancel. A `subpart_` dummy inside a subpart model has no turn. Verified here in game with
   nested subparts built by `mwm_build.py`: dropping the dummy's turn put the mesh backwards. A script that rotates
   subparts must keep the start matrices ([mod-scripting.md](../mod-scripting.md#recipes)).
+- **A `subpart_` dummy below the origin came out with its height negated** once: an empty at Blender z −0.77 read
+  back at +0.77 with `mwm_info.py`, in two different block models, while a small test file with an empty at z −1
+  came out right. Cause not known (not verified). Putting the subpart dummies at the origin (on the turning axes)
+  and moving the subpart's mesh inside its own model avoids the question; built that way, the subparts sat right in
+  game (verified here).
+- **A block whose main model does not fill its cells** (e.g. most of its volume is a subpart): `mwm_build.py`
+  takes `<Size>` from the main model's bounding box, so it gets the size wrong and refuses the mountpoint planes.
+  Leave the `MountPoints` collection out and write `<Size>` and `<MountPoints>` in the definition by hand (verified
+  here).
 - MwmBuilder output is not byte-for-byte reproducible: two builds of the same input differ in 16 bytes
   (verified here), so compare `.mwm` files by content, not by hash.
