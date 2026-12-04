@@ -166,9 +166,35 @@ def read_vertices(r: Reader) -> list[tuple[float, float, float]]:
     return [(raw[i] * raw[i + 3], raw[i + 1] * raw[i + 3], raw[i + 2] * raw[i + 3]) for i in range(0, 4 * n, 4)]
 
 
+def read_normals(r: Reader) -> list[tuple[float, float, float]]:
+    """Normals: Byte4 holding two 15-bit values and the sign of z (decompiled VRage.dll,
+    VRage.Import.VF_Packer.UnpackNormal)."""
+    n = r.i32()
+    raw = struct.unpack_from(f"<{4 * n}B", r.d, r.p)
+    r.p += 4 * n
+    out = []
+    for i in range(0, 4 * n, 4):
+        x, y, z, w = raw[i:i + 4]
+        sign = 1.0 if y > 127.5 else -1.0
+        if sign > 0:
+            y -= 128
+        a = 2.0 * (x + 256.0 * y) / 32767.0 - 1.0
+        b = 2.0 * (z + 256.0 * w) / 32767.0 - 1.0
+        out.append((a, b, sign * math.sqrt(max(0.0, 1.0 - a * a - b * b))))
+    return out
+
+
+def read_uvs(r: Reader) -> list[tuple[float, float]]:
+    """Texture coordinates: HalfVector2 (MyModelImporter.ReadArrayOfHalfVector2), DirectX convention (v down)."""
+    n = r.i32()
+    raw = struct.unpack_from(f"<{2 * n}e", r.d, r.p)
+    r.p += 4 * n
+    return [(raw[i], raw[i + 1]) for i in range(0, 2 * n, 2)]
+
+
 def parse(data: bytes, geometry: bool = False) -> dict:
-    """The model's tags as a dict. With geometry, also "vertices" and each part's "indices" (not followed into a
-    GeometryDataAsset file; use load_geometry for that)."""
+    """The model's tags as a dict. With geometry, also "vertices", "normals", "uvs" and each part's "indices" (not
+    followed into a GeometryDataAsset file; use load_geometry for that)."""
     r = Reader(data)
     info: dict = {"header": r.string()}
     if info["header"] != "Debug":  # every model starts with the "Debug" tag (MyImporterConstants.TAG_DEBUG)
@@ -205,6 +231,10 @@ def parse(data: bytes, geometry: bool = False) -> dict:
         info["parts"] = read_parts(t, version, geometry)
     if geometry and (t := at("Vertices")):
         info["vertices"] = read_vertices(t)
+    if geometry and (t := at("Normals")):
+        info["normals"] = read_normals(t)
+    if geometry and (t := at("TexCoords0")):
+        info["uvs"] = read_uvs(t)
     if t := at("Sections"):
         info["sections"] = read_sections(t)
     if t := at("Dummies"):

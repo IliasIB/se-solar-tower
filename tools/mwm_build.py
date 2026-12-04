@@ -55,7 +55,11 @@ What the .blend must look like:
     BuildProgressModels, BlockPairName and MirroringX/Y/Z from the model; elements of the vanilla model (Center,
     armor Skeleton/CubeDefinition, DLC, MirroringBlock, …) removed. Components, build time, PCU and the type's own
     values stay vanilla's; the tool lists what to check. An existing file is never overwritten.
-  - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m (--grid small: 0.5 m).
+  - Size: 1 Blender unit = 1 m. A large-grid block is 2.5 m (--grid small: 0.5 m). Up to a tenth of a cell beyond
+    a whole number still counts as that number (vanilla models overhang a little).
+  - Hidden collections (outliner eye) are exported too.
+  - After building, each .mwm's normals are checked: a mesh part whose normals mostly face away from their
+    triangles is reported (MwmBuilder sometimes reverses them, kb/model-pipeline/mwmbuilder.md).
 
 Needs: Blender (native, not flatpak), Wine, the framework's Wine prefix with Wine Mono and Havok Content Tools
 2013 installed (setup: kb/model-pipeline/wine.md), and the
@@ -372,6 +376,7 @@ for lc in [bpy.context.view_layer.layer_collection]:
     while stack:  # every collection selectable, so that use_selection can pick any object
         l = stack.pop()
         l.exclude = False
+        l.hide_viewport = False  # the eye in the outliner: objects under it cannot be selected either
         l.collection.hide_viewport = False
         l.collection.hide_select = False
         stack.extend(l.children)
@@ -853,12 +858,43 @@ def blender_to_model(v) -> tuple[float, float, float]:
     return (-v[0], v[2], v[1])
 
 
+def reversed_normals(mwm: Path) -> list[tuple[str, float]]:
+    """Mesh parts of a built .mwm whose normals mostly face away from their triangles, with the share that does.
+    The game's front faces are wound so that a normal points along -(v1 - v0) x (v2 - v0) (vanilla models, checked
+    with mwm_info). MwmBuilder sometimes writes a part's normals reversed although the FBX has them right
+    (kb/model-pipeline/mwmbuilder.md#building-one-model)."""
+    import mwm_info  # noqa: E402
+    info = mwm_info.parse(mwm.read_bytes(), geometry=True)
+    verts, normals = info.get("vertices") or [], info.get("normals") or []
+    if len(normals) != len(verts):
+        return []
+    out = []
+    for part in info.get("parts", []):
+        idx, against, total = part["indices"], 0, 0
+        for t in range(0, len(idx) - 2, 3):
+            a, b, c = (verts[i] for i in idx[t:t + 3])
+            u = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+            w = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+            g = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+            if g == (0.0, 0.0, 0.0):
+                continue
+            for i in idx[t:t + 3]:
+                n = normals[i]
+                total += 1
+                against += (n[0] * g[0] + n[1] * g[1] + n[2] * g[2]) > 0
+        if total >= 30 and against > total / 2:
+            out.append((part["material"]["name"] if part["material"] else "?", against / total))
+    return out
+
+
 def block_size(bounds: list[list[float]], grid: float) -> tuple[tuple[int, int, int], list[str]]:
     """Block size in cells (model axes) from the main model's Blender bounding box; warnings."""
     lo, hi = blender_to_model(bounds[0]), blender_to_model(bounds[1])
     ext = [abs(b - a) for a, b in zip(lo, hi)]
     centre = [(a + b) / 2 for a, b in zip(lo, hi)]
-    size = tuple(max(1, math.ceil(e / grid - 0.02)) for e in ext)
+    # vanilla models overhang their cells a little (the industrial refinery by 4 cm on each side), so up to a tenth
+    # of a cell beyond a whole number still counts as that number
+    size = tuple(max(1, math.ceil(e / grid - 0.1)) for e in ext)
     warns = []
     if any(abs(c) > 0.02 * grid for c in centre):
         warns.append(f"the main model's bounding box is centred at {tuple(round(c, 3) for c in centre)} (model "
@@ -1442,6 +1478,9 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         if not mwm.is_file():
             raise Fail(f"MwmBuilder wrote no {mwm.name}; output in {work / 'mwmbuilder.log'}")
         built.append(mwm)
+        for mat, share in reversed_normals(mwm):
+            print(f"  warning: {mwm.name}: {share:.0%} of the normals of material {mat} face away from their "
+                  f"triangles; it will be lit from the wrong side (kb/model-pipeline/mwmbuilder.md#building-one-model)")
     out.mkdir(parents=True, exist_ok=True)
     written = []
     for mwm in built:

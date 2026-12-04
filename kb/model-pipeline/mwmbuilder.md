@@ -45,6 +45,16 @@ Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model st
   not check that the file exists (decompiled `MyModelProcessor`). Verified here in game: a material with `_cm`,
   `_ng`, `_add` images converted by texconv under Wine (BC7, full mips) showed its texture; with `_add` alpha 0
   the block was not paintable, as the alpha's meaning in [assets.md](../assets.md#textures) says.
+- **Normals** come from the FBX: MwmBuilder imports it with Assimp (`CalculateTangentSpace`,
+  `JoinIdenticalVertices`, `Triangulate`, `GenerateSmoothNormals`, `SplitLargeMeshes`, `LimitBoneWeights`,
+  `SortByPrimitiveType`, `FindInvalidData`, `GenerateUVCoords`, `FlipWindingOrder`; decompiled
+  `MyModelBuilder`). Sometimes it writes a mesh part's normals **reversed** although the FBX has them right:
+  seen here on the industrial refinery's `Chrome` part, rebuilt from a `.blend` with the vanilla normals as custom
+  normals. Every normal of that part came out reversed, also alone and under another material name; the same
+  geometry without custom normals, every other part of the model, and a plain Blender cube with `Chrome` came out
+  right (verified here by reading the FBX and the `.mwm` back). The cause is not known. `tools/mwm_build.py` warns
+  when a part's normals mostly face away from their triangles. In game the user saw nothing wrong with that block
+  (lighting of the part not looked at separately; not verified).
 - **Collision** goes in as `<Name>.hkt` next to `<Name>.fbx`: MwmBuilder embeds it if it exists
   (decompiled `ProgramContext.ReadExternalFile`; verified here: the 8.7 kB `.hkt` appeared byte for byte in the
   `.mwm`). Without it the model has no collision shape. See [Collision under Wine](collision.md).

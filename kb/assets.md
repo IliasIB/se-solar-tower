@@ -34,8 +34,19 @@ Blender is in [model-pipeline.md](model-pipeline.md).
 ([wiki: Models](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Models), [ModelXML](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Models/ModelXML))
 
 - An `.mwm` packs a `.fbx` (mesh, UVs, material names, empties/dummies, animation), a `.hkt` (Havok collision) and
-  an `.xml` (material → texture links, LODs) into a binary format. It **cannot be converted back** to `.fbx`:
-  keep the sources (in the copy's `art/`). Vanilla sources are in the Mod SDK.
+  an `.xml` (material → texture links, LODs) into a binary format. It **cannot be turned back into its sources**:
+  the collision is compiled Havok data, and bones and animations are not read back. Keep your sources (in the
+  copy's `art/`). The mesh, UVs, normals, materials, sections, dummies and LOD references can be read back:
+  `tools/mwm_import.py` writes them into a `.blend` ready for `tools/mwm_build.py` (verified here: the industrial
+  refinery imported and rebuilt has vanilla's triangles, winding, UVs and normals, apart from the MwmBuilder quirk
+  in [model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#building-one-model)). The Mod SDK's
+  `OriginalContent/Models` holds the source `.fbx`/`.hkt`/`.xml` of most vanilla models (checked: 16 967 `.fbx`,
+  the industrial refinery's among them).
+- Vertex data, as the game reads it (decompiled `MyModelImporter` in `VRage.Render.dll`, `VF_Packer` and
+  `PositionPacker` in `VRage.dll`): positions are `HalfVector4` (x, y, z times the fourth value), normals a `Byte4`
+  (two 15-bit values for x and y, z from them, its sign in the top bit of the second byte), texture coordinates
+  `HalfVector2` with v pointing down (Blender's v is 1 − v). Seen from the front, triangles are wound the other way
+  from Blender's faces (verified here by building with `mwm_build.py` and comparing with the vanilla model).
 - `.mwm` files must sit under a folder named `Models` ([mod-structure.md](mod-structure.md)).
 - Many vanilla models (5002 of 24162 `.mwm` files, game build 26815036) are split: `<Name>.mwm` holds the
   dummies, sections, LODs and collision, and a `GeometryDataAsset` tag names the file with the mesh,

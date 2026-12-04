@@ -82,6 +82,21 @@ highlight).
    `<MountPoints>`) into the definition. Finish it: steps 3–5 of
    [Add a block with a custom model](#add-a-block-with-a-custom-model).
 
+## Base a model on a vanilla one
+
+Verified here: the industrial refinery without its stairs, as a new assembler block, loaded and worked in game.
+
+1. `python3 tools/mwm_import.py --block <vanilla SubtypeId> --lods --out art/<X>.blend` (or a `.mwm` path). The
+   Mod SDK's `OriginalContent/Models` also has most vanilla sources as `.fbx`/`.hkt` ([assets.md](assets.md#models-mwm)).
+2. Edit every model the change concerns: Main, each LOD and each build stage. Vanilla meshes are many loose parts,
+   so selecting the loose parts inside a box removes a feature cleanly in all of them; render the result to check.
+3. Delete faces whose material the tool reports as missing from the Mod SDK library (vanilla has a few hidden
+   ones), or rename them to a library material.
+4. Add collision: rigid-body meshes in `Main` (at most 10), [model-pipeline/collision.md](model-pipeline/collision.md).
+5. Build as in [Build a model on Linux](#build-a-model-on-linux). Keep the vanilla block's mountpoints if the outer
+   faces did not change, and flag the definition with the vanilla model's `<DLC>`
+   ([publishing.md](publishing.md#dlc-content)).
+
 ## Rebalance a vanilla definition
 
 1. `sbc_find.py` to get the current definition. Copy it **whole**: overrides replace the entire definition
