@@ -264,8 +264,9 @@ def preview(name, lod=0, turn=0.0, tilt=0.0):
     save(name)
 
 
-block_model()
-preview("QST_LG_SolarReceiver_PreviewBack", turn=math.radians(180))
-preview("QST_LG_SolarReceiver_PreviewBelow", tilt=math.radians(-40))
-preview("QST_LG_SolarReceiver_PreviewFar", lod=2)
-print(__doc__[__doc__.index("Build (from"):])
+if __name__ == "__main__":     # segment.py imports the parts for its stacked preview
+    block_model()
+    preview("QST_LG_SolarReceiver_PreviewBack", turn=math.radians(180))
+    preview("QST_LG_SolarReceiver_PreviewBelow", tilt=math.radians(-40))
+    preview("QST_LG_SolarReceiver_PreviewFar", lod=2)
+    print(__doc__[__doc__.index("Build (from"):])
