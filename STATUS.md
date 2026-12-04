@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 4: base model built, not tested in game)
+**Last updated:** 2026-12-04 (phase 4 done; phase 4b started: vanilla detail analysed)
 
 ## State
 
@@ -8,8 +8,8 @@
 |---|---|---|
 | Projects | ◐ scaffolded | [MOD.md](MOD.md#projects) |
 | Design | ✅ decided with the user | [MOD.md](MOD.md#decisions) |
-| Content | ◐ all four blocks modelled (base not tested in game), heat system in C# | `QuasarSolarTowers/`, `art/` |
-| Tested in game | ◐ phases 2 and 3, and the heliostat, receiver and segment models, in single player | |
+| Content | ◐ all four blocks modelled, heat system in C# | `QuasarSolarTowers/`, `art/` |
+| Tested in game | ◐ phases 2 to 4, in single player | |
 | Published | ❌ | [MOD.md](MOD.md#published) |
 
 ## Next
@@ -26,18 +26,25 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
    demand, vacuum penalty; storage saved with the world; multiplayer through `MySync` fields; terminal detailed info.
 3. **Visuals** ✅ in single player: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
-4. **Real models** ◐ heliostat ✅ in game (`art/heliostat.py`); receiver ✅ in game (`art/receiver.py`); segment ✅ in game (`art/segment.py`); base built (`art/base.py`), waiting on the user's render review
-   and in-game test.
+4. **Real models** ✅ in game: heliostat, receiver, segment, base (`art/*.py`).
+4b. **Model refinement** ◐ step 1 done: the industrial refinery and assembler analysed
+   ([kb/model-pipeline/detailing.md](kb/model-pipeline/detailing.md)). Step 2: a reusable parts library
+   (bevelled panels, pipe runs with bends and flanges, clamps, fins, vents, hatches, railings and grating, light
+   strips, decals from the vanilla atlases), recreated in code, kept framework-side so other mods get it on sync;
+   then the four models rebuilt with it, LOD0 near 10 m.
 5. **Balance**: ore-per-MW sheet against solar, wind, hydrogen engine, reactors; component costs; survival playtest.
 6. **Release prep**: description, thumbnail, localisation. The user publishes.
 7. **Extras**: stowing, beams (line billboards work from mods), LCD app.
 
 ## Waiting on the user
 
-- Review the base renders, then test the base in game (list in the log, 2026-12-04 *phase 4, base model*).
+- Go-ahead on the parts library plan (phase 4b step 2).
 
 
 ## Not verified yet
+
+- Decals built with `mwm_build.py` (`DECAL_CUTOUT` library materials): not tried; which atlas rectangle holds
+  which motif.
 
 - `OnIsStaticChanged` fires when a grid switches station/ship.
 - Multiplayer: what clients see of a script-made power source's output; `MySync` fields in game logic components
@@ -64,4 +71,6 @@ Carry them over with `tools/framework_sync.py push` when the user asks.
 - `kb/model-pipeline/mwmbuilder.md`: meshes need UVs (MwmBuilder `LogUVError`); a `subpart_` dummy below the origin
   read back negated once (cause unknown; dummies at the origin avoid it); a block whose main model does not fill its
   cells needs `<Size>`/`<MountPoints>` by hand.
+- `kb/model-pipeline/detailing.md` (new): what makes vanilla models look detailed, triangle budgets and LODs, decals
+  and their base-game atlases, the framework's recreate-not-copy choice for a parts library.
 - `tools/mwm_info.py`: its `bounds` line looks wrong (min above max on some axes); not looked into.
