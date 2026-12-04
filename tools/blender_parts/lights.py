@@ -49,5 +49,5 @@ def indicator(coll, name, r=0.03, mat=EMISSIVE, housing=DARK, m=None):
 def floodlight(coll, name, r=0.12, mat=EMISSIVE, housing=DARKER, m=None):
     """A round lamp head: a housing with a glowing face behind glass."""
     return join([cyl(coll, name + "Housing", r * 1.2, r * 0.8, (0, 0, r * 0.4), mat=housing, segs=20, bevel=r * 0.1, m=m),
-                 _uv_box(coll, name, (r * 1.6, r * 1.6, 0.01), (0, 0, r * 0.81), mat, CLEAN, m=m),
-                 cyl(coll, name + "Glass", r, 0.01, (0, 0, r * 0.83), mat=GLASS, segs=20, m=m)])
+                 _uv_box(coll, name, (r * 1.6, r * 1.6, 0.006), (0, 0, r * 0.8 + 0.004), mat, CLEAN, m=m),
+                 cyl(coll, name + "Glass", r, 0.006, (0, 0, r * 0.8 + 0.016), mat=GLASS, segs=20, m=m)])

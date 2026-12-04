@@ -63,11 +63,15 @@ Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model st
   (`tools/mwm_build.py` shows it, counted). Two seen here on generated meshes:
   - `Mesh has UV with 3 identical vectors in a row, this likely means you have a face with an UV is 0-size which
     will cause SE to make the entire model shaderless` (MwmBuilder's own text; the shaderless effect is its claim,
-    not tested here). Cause here: the side faces of a box mapped from only two of its axes. Map each face from the
-    plane it faces most.
-  - `Model contains degenerated triangle (indices …)`. Cause here: bevels on both ends of an edge (or on both rims
-    of a thin plate) that meet, leaving faces under about 0.2 mm across; Blender's zero-area test did not catch
-    them. Capping a bevel at 40 % of the thickness and a third of the shortest edge removed them all.
+    not tested here). Causes here: the side faces of a box mapped from only two of its axes, and non-flat polygons
+    where bevels meet, mapped by their average normal. Triangulate, then map each triangle from the plane it faces
+    most.
+  - `Model contains degenerated triangle (indices …)`: two corners of a triangle within 0.01 mm of each other
+    *after* packing the positions (`ReportDegeneratedTriangles` with `MyUtils.IsWrongTriangle`, decompiled
+    MwmBuilder 0.3.3). Packing rounds to steps of up to a few millimetres away from the origin
+    ([assets.md](../assets.md#models-mwm)), so small bevels far out collapse while Blender sees nothing wrong. Causes
+    here: bevels that met on thin plates, and 2–3 mm bevel segments 3.6 m from the centre. `tools/model_check.py`
+    applies the same test.
 - **Collision** goes in as `<Name>.hkt` next to `<Name>.fbx`: MwmBuilder embeds it if it exists
   (decompiled `ProgramContext.ReadExternalFile`; verified here: the 8.7 kB `.hkt` appeared byte for byte in the
   `.mwm`). Without it the model has no collision shape. See [Collision under Wine](collision.md).

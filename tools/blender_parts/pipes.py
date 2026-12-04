@@ -115,8 +115,8 @@ def clamp(coll, name, at, axis, r, wall, mat=DARKER, m=None):
         f = m @ f
     strap = ring(coll, name, r * 1.18, r * 1.02, max(0.04, r * 0.5), mat, segs=16, m=f)
     reach = w.length
-    bracket = box(coll, name + "Bracket", (r * 0.8, max(reach - r, 0.02), max(0.04, r * 0.5)),
-                  (0, (r + reach) / 2, 0), mat, bevel=0.008, m=f)
+    bracket = box(coll, name + "Bracket", (r * 0.8, max(reach - r - 0.015, 0.02), max(0.04, r * 0.5) * 0.8),
+                  (0, (r + reach - 0.015) / 2, 0), mat, bevel=0.008, m=f)
     foot = box(coll, name + "Foot", (r * 1.8, 0.03, max(0.08, r * 0.9)), (0, reach - 0.015, 0), mat, bevel=0.006, m=f)
     return join([strap, bracket, foot])
 
@@ -131,9 +131,11 @@ def valve(coll, name, at, axis, r, up=(0, 0, 1), mat=DARKER, wheel=YELLOW, m=Non
     parts.append(cyl(coll, name + "Bonnet", r * 0.8, r * 2.0, (0, 0, r * 2.0), mat=mat, segs=12, bevel=r * 0.1, m=stem))
     parts.append(cyl(coll, name + "Stem", r * 0.15, r * 1.4, (0, 0, r * 3.5), mat=STEEL, segs=8, m=stem))
     parts.append(ring(coll, name + "Wheel", r * 1.6, r * 1.35, r * 0.25, wheel, segs=20, m=stem @ T(0, 0, r * 4.1)))
+    parts.append(cyl(coll, name + "Hub", r * 0.3, r * 0.3, (0, 0, r * 4.1), mat=wheel, segs=12, m=stem))
     for k in range(3):
         a = k * 2 * math.pi / 3
-        parts.append(rod(coll, f"{name}Spoke{k}", (0, 0, r * 4.1), (r * 1.4 * math.cos(a), r * 1.4 * math.sin(a), r * 4.1),
+        c, s = math.cos(a), math.sin(a)
+        parts.append(rod(coll, f"{name}Spoke{k}", (r * 0.25 * c, r * 0.25 * s, r * 4.1), (r * 1.4 * c, r * 1.4 * s, r * 4.1),
                          r * 0.1, wheel, segs=6, m=stem))
     return join(parts)
 

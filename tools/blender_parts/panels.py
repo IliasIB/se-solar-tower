@@ -7,7 +7,7 @@ from mathutils import Vector
 
 import bmesh
 
-from .core import DARK, DARKER, PAINT, T, box, chamfer_outline, finish, frame, join, prism
+from .core import DARK, DARKER, PAINT, T, bevel_segments, box, chamfer_outline, finish, frame, join, prism
 
 
 def plate(coll, name, w, h, t=0.05, chamfer=0.0, bevel=0.012, mat=PAINT, m=None):
@@ -23,7 +23,8 @@ def panel_grid(coll, name, w, h, cols, rows, t=0.05, gap=0.02, chamfer=0.03, bev
     parts = []
     depth = t if depth is None else depth
     if backing:
-        parts.append(box(coll, name + "Back", (w, h, 0.01), (0, 0, 0.005), backing, m=m))
+        # Behind the plates (z < 0), so no face of it lies on a plate's back
+        parts.append(box(coll, name + "Back", (w, h, 0.01), (0, 0, -0.005), backing, m=m))
     for i in range(cols):
         for j in range(rows):
             x = -w / 2 + gap + pw / 2 + i * (pw + gap)
@@ -41,7 +42,8 @@ def inset_panel(coll, name, w, h, t=0.08, border=0.08, recess=0.03, chamfer=0.06
     outer = chamfer_outline(w, h, chamfer)
     hole = chamfer_outline(w - 2 * border, h - 2 * border, max(chamfer - border * 0.6, 0.01) if chamfer > 0 else 0)
     fr = _frame_prism(coll, name, outer, hole, t, mat, mm, bevel=min(0.01, t / 3, border / 3))
-    back = plate(coll, name + "Inner", w - 2 * border + 0.01, h - 2 * border + 0.01, t - recess,
+    # Exactly the opening's size: a larger plate's back would lie on the frame's back
+    back = plate(coll, name + "Inner", w - 2 * border, h - 2 * border, t - recess,
                  max(chamfer - border * 0.6, 0.01) if chamfer > 0 else 0, 0.006, inner, m=mm)
     return join([fr, back])
 
@@ -61,8 +63,9 @@ def _frame_prism(coll, name, outer, hole, t, mat, m, bevel=0.01):
         bm.faces.new((ot[i], ot[j], it[j], it[i]))
         bm.faces.new((ib[i], ib[j], ob[j], ob[i]))
     rims = [bm.edges.get((loop[i], loop[(i + 1) % n])) for loop in (ot, it) for i in range(n)]
-    bmesh.ops.bevel(bm, geom=[e for e in rims if e],
-                    offset=bevel, segments=2 if bevel >= 0.004 else 1, profile=0.5, affect="EDGES", clamp_overlap=True)
+    if bevel_segments(bevel):
+        bmesh.ops.bevel(bm, geom=[e for e in rims if e],
+                    offset=bevel, segments=bevel_segments(bevel), profile=0.5, affect="EDGES", clamp_overlap=True)
     return finish(coll, name, bm, mat, m=m)
 
 
@@ -74,14 +77,22 @@ def beam(coll, name, a, b, size=0.3, chamfer=None, mat=PAINT, groove=True, groov
     f = frame(a, d, y=up)
     if m is not None:
         f = m @ f
-    # The outline lies in local XY, extruded along +Z = the beam's direction
-    parts = [prism(coll, name, chamfer_outline(size, size, c), d.length, mat, bevel=0.008, m=f @ T(0, 0, 0))]
-    if groove and d.length > 4 * size:
-        gw, gd = size * 0.22, 0.012
+    # The outline lies in local XY, extruded along +Z = the beam's direction. The grooves are notches in the outline
+    # (a strip laid on the face would sit too close to it: positions are stored at about 2 mm precision near a big
+    # block's edge, and two surfaces that close flicker), with a dark strip lying in the bottom of each.
+    outline = chamfer_outline(size, size, c)
+    gw, gd = size * 0.22, 0.012
+    if groove:
+        x = size / 2
+        right = [(x, -gw / 2), (x - gd, -gw / 2), (x - gd, gw / 2), (x, gw / 2)]
+        left = [(-x, gw / 2), (-x + gd, gw / 2), (-x + gd, -gw / 2), (-x, -gw / 2)]
+        outline = outline[:3] + right + outline[3:7] + left + outline[7:]
+    parts = [prism(coll, name, outline, d.length, mat, bevel=0.008, m=f)]
+    if groove:
         for s in (-1, 1):
-            # A dark strip let into the face, standing 1 mm proud so it never fights the face it lies on
-            parts.append(box(coll, f"{name}Groove{s}", (gd, gw, d.length - size), (s * (size / 2 - gd / 2 + 0.001), 0,
-                             d.length / 2), groove_mat, m=f))
+            # 8 mm thick in the 12 mm notch: its face clear of the notch's bottom by more than a stored-position step
+            parts.append(box(coll, f"{name}Groove{s}", (0.008, gw - 0.008, d.length - 0.02),
+                             (s * (size / 2 - gd + 0.004), 0, d.length / 2), groove_mat, m=f))
     return join(parts)
 
 

@@ -47,6 +47,18 @@ Blender is in [model-pipeline.md](model-pipeline.md).
   (two 15-bit values for x and y, z from them, its sign in the top bit of the second byte), texture coordinates
   `HalfVector2` with v pointing down (Blender's v is 1 − v). Seen from the front, triangles are wound the other way
   from Blender's faces (verified here by building with `mwm_build.py` and comparing with the vanilla model).
+- **Position precision.** `PositionPacker.PackPosition` (`VRage.dll`, the same code in MwmBuilder 0.3.3's copy)
+  stores each vertex with w = floor(its largest |coordinate|), clamped to 1…2048, and x/w, y/w, z/w as half floats.
+  Half floats step by 2⁻¹⁰ between 1 and 2, so stored positions are up to w·2⁻¹⁰ apart: about 1 mm within 2 m of the
+  model's origin, 3 mm at 3–4 m, 6 mm at 6 m (decompiled). Consequences, verified here on a 3×2×3 test block:
+  - Two surfaces that face the same way and lie closer than about one and a half steps **flicker** in game
+    (z-fighting; seen with a backing plate whose back lay on the plates' backs, and a strip 1 mm proud of a beam
+    face, both about 3.5 m from the centre). Faces pressed against a surface facing the other way, or lying on the
+    block's outside, are hidden and do not matter.
+  - Corners closer than a step can land on one point: MwmBuilder then reports a degenerate triangle
+    ([model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#building-one-model)). Keep vertices about 4 mm
+    apart on large blocks (bevels of 2–3 mm in two segments failed, at 3.6 m).
+  - `tools/model_check.py` finds both in a `.blend` before building.
 - `.mwm` files must sit under a folder named `Models` ([mod-structure.md](mod-structure.md)).
 - Many vanilla models (5002 of 24162 `.mwm` files, game build 26815036) are split: `<Name>.mwm` holds the
   dummies, sections, LODs and collision, and a `GeometryDataAsset` tag names the file with the mesh,

@@ -9,7 +9,7 @@ Families and their materials (all three Atlas3 materials share one layout, as do
   paneling: PanelingColorable, PanelingDarker, Decals
 BANDS are tileable along u: `band` repeats them along a length.
 
-Panel convention: a decal lies in local XY facing +Z, `OFFSET` above z = 0. Place it with `frame(point, normal, up)`.
+Panel convention: a decal lies in local XY facing +Z, just above z = 0 (`offset_at`). Place it with `frame(point, normal, up)`.
 """
 import math
 
@@ -18,7 +18,19 @@ from mathutils import Vector
 
 from .core import finish
 
-OFFSET = 0.0015        # vanilla's decals sit 1-2 mm above their surface
+OFFSET = 0.0015        # vanilla's decals sit 1-2 mm above their surface (on blocks of a few metres)
+
+
+def offset_at(reach):
+    """Height above the surface for a decal reaching `reach` metres from the block's centre. The game stores
+    positions as half floats scaled by floor(largest coordinate) (PositionPacker), up to about 3 mm apart near 3.7 m,
+    so a fixed 1.5 mm can round away and flicker on big blocks: keep two steps."""
+    w = max(1, math.floor(reach))
+    return max(OFFSET, 2.0 * w * 2.0 ** -10)
+
+
+def _reach(m, size):
+    return (m.translation.length if m is not None else 0.0) + size
 
 ATLAS3 = {
     "socket_large": (0.0078, 0.0098, 0.1777, 0.1797),
@@ -117,7 +129,8 @@ def aspect(name):
 
 
 def _grid(coll, name, mat, w, h, rect, nu=1, nv=1, place=None, m=None):
-    """A w x h grid in local XY (z = OFFSET) mapped onto rect; place(x, y) may bend it onto a surface."""
+    """A w x h grid in local XY (just above z = 0) mapped onto rect; place(x, y) may bend it onto a surface."""
+    off = offset_at(_reach(m, max(w, h) / 2))
     x0, y0, x1, y1 = rect
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
@@ -125,7 +138,7 @@ def _grid(coll, name, mat, w, h, rect, nu=1, nv=1, place=None, m=None):
     for i in range(nu + 1):
         for j in range(nv + 1):
             x, y = -w / 2 + w * i / nu, -h / 2 + h * j / nv
-            vs[i, j] = bm.verts.new(place(x, y) if place else (x, y, OFFSET))
+            vs[i, j] = bm.verts.new(place(x, y) if place else (x, y, off))
     for i in range(nu):
         for j in range(nv):
             f = bm.faces.new((vs[i, j], vs[i + 1, j], vs[i + 1, j + 1], vs[i, j + 1]))
@@ -151,7 +164,7 @@ def decal_on_cylinder(coll, name, which, radius, angle, z, height, mat=None, nu=
     height z; its width follows the motif's aspect."""
     fam, rect = motif(which)
     w = height * aspect(which)
-    r = radius + OFFSET
+    r = radius + offset_at(_reach(m, radius + height))
 
     def place(x, y):
         a = angle + x / radius
@@ -169,7 +182,8 @@ def band(coll, name, which, length, width, mat="PanelingColorable", m=None):
     x1 = length / repeat
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
-    rows = [[bm.verts.new((-length / 2 + length * i / n, s * width / 2, OFFSET)) for i in range(n + 1)] for s in (-1, 1)]
+    off = offset_at(_reach(m, length / 2))
+    rows = [[bm.verts.new((-length / 2 + length * i / n, s * width / 2, off)) for i in range(n + 1)] for s in (-1, 1)]
     for i in range(n):
         f = bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
         us = (x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n)

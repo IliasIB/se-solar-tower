@@ -15,7 +15,7 @@ def grating(coll, name, w, d, tile=0.5, frame_mat=DARKER, m=None):
     """A grating floor w x d centred on the origin, top at z = 0: a 3 cm grating slab in a frame of edge bars."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=Vector((w, d, 0.03)), verts=bm.verts)
+    bmesh.ops.scale(bm, vec=Vector((w - 0.05, d - 0.05, 0.03)), verts=bm.verts)   # its sides end inside the bars
     bmesh.ops.translate(bm, vec=Vector((0, 0, -0.015)), verts=bm.verts)
     uv = bm.loops.layers.uv.verify()
     for f in bm.faces:
@@ -23,8 +23,9 @@ def grating(coll, name, w, d, tile=0.5, frame_mat=DARKER, m=None):
             co = loop.vert.co
             loop[uv].uv = (co.x / tile, co.y / tile) if abs(f.normal.z) > 0.5 else (co.x / tile + co.y / tile, co.z / tile)
     parts = [finish(coll, name, bm, GRATING, uv=False, m=m)]
-    for k, (x, y, sx, sy) in enumerate(((0, d / 2, w, 0.05), (0, -d / 2, w, 0.05), (w / 2, 0, 0.05, d), (-w / 2, 0, 0.05, d))):
-        parts.append(box(coll, f"{name}Edge{k}", (sx, sy, 0.06), (x, y, -0.03), frame_mat, bevel=0.008, m=m))
+    for k, (x, y, sx, sy) in enumerate(((0, d / 2, w, 0.05), (0, -d / 2, w, 0.05), (w / 2, 0, 0.05, d - 0.1), (-w / 2, 0, 0.05, d - 0.1))):
+        # 5 mm proud of the grating, so their tops never share its plane
+        parts.append(box(coll, f"{name}Edge{k}", (sx, sy, 0.065), (x, y, -0.0275), frame_mat, bevel=0.008, m=m))
     return join(parts)
 
 
