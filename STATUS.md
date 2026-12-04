@@ -54,5 +54,7 @@ Carry them over with `tools/framework_sync.py push` when the user asks.
   them, runtime emissive, billboards).
 - `kb/mod-scripting.md#saving-and-syncing-data`: `MySync` fields in a game logic component are composed by the
   game (decompiled; not verified in game).
+- `kb/mod-scripting.md` + `tools/check_mod.py`: `#pragma` makes the game refuse a mod's scripts; the MDK2 analyzer
+  misses it, `check_mod.py` now flags it.
 - `kb/model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts`: a subpart model sits rotated 180° in its frame,
   the parent's dummy holds the opposite turn; scripts must keep the start matrices.

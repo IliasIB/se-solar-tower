@@ -37,13 +37,11 @@ namespace QuasarSolarTowers
         public int Phase;
         int relinkCountdown;
 
-#pragma warning disable 649 // created by the game (SyncHelpers.Compose) when the component is added to the block
-        MySync<int, SyncDirection.FromServer> syncStatus;
-        MySync<long, SyncDirection.FromServer> syncTargetId;
-        MySync<float, SyncDirection.FromServer> syncThermal;
-        MySync<float, SyncDirection.FromServer> syncCosine;
-        MySync<float, SyncDirection.FromServer> syncDistance;
-#pragma warning restore 649
+        MySync<int, SyncDirection.FromServer> syncStatus = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<long, SyncDirection.FromServer> syncTargetId = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncThermal = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncCosine = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncDistance = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
 
         public override void Init(MyObjectBuilder_EntityBase objectBuilder)
         {

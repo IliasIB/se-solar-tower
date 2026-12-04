@@ -26,13 +26,11 @@ namespace QuasarSolarTowers
         public double HeatMWh;
         public float Efficiency = Config.Conversion;
 
-#pragma warning disable 649 // created by the game (SyncHelpers.Compose) when the component is added to the block
-        MySync<float, SyncDirection.FromServer> syncMaxOutput;
-        MySync<float, SyncDirection.FromServer> syncPoolHeat;
-        MySync<float, SyncDirection.FromServer> syncPoolCapacity;
-        MySync<float, SyncDirection.FromServer> syncPoolIntake;
-        MySync<float, SyncDirection.FromServer> syncEfficiency;
-#pragma warning restore 649
+        MySync<float, SyncDirection.FromServer> syncMaxOutput = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncPoolHeat = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncPoolCapacity = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncPoolIntake = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncEfficiency = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
 
         public bool TurbineOn { get { return Block.IsWorking && Block.CubeGrid.IsStatic; } }
 

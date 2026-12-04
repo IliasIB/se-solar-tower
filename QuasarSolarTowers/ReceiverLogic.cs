@@ -24,12 +24,10 @@ namespace QuasarSolarTowers
         public float IntakeMW;
         public int AimedCount;
 
-#pragma warning disable 649 // created by the game (SyncHelpers.Compose) when the component is added to the block
-        MySync<float, SyncDirection.FromServer> syncIncoming;
-        MySync<float, SyncDirection.FromServer> syncIntake;
-        MySync<int, SyncDirection.FromServer> syncAimed;
-        MySync<bool, SyncDirection.FromServer> syncHasBase;
-#pragma warning restore 649
+        MySync<float, SyncDirection.FromServer> syncIncoming = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<float, SyncDirection.FromServer> syncIntake = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<int, SyncDirection.FromServer> syncAimed = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
+        MySync<bool, SyncDirection.FromServer> syncHasBase = null; // replaced by the game (SyncHelpers.Compose) when the component is added to the block
 
         public Vector3D AimPoint { get { return Block.WorldAABB.Center; } }
 
