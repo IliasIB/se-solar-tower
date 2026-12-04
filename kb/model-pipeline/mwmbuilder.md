@@ -63,9 +63,10 @@ Calling MwmBuilder by hand on a Blender FBX is the smallest test of the model st
   (`tools/mwm_build.py` shows it, counted). Two seen here on generated meshes:
   - `Mesh has UV with 3 identical vectors in a row, this likely means you have a face with an UV is 0-size which
     will cause SE to make the entire model shaderless` (MwmBuilder's own text; the shaderless effect is its claim,
-    not tested here). Causes here: the side faces of a box mapped from only two of its axes, and non-flat polygons
-    where bevels meet, mapped by their average normal. Triangulate, then map each triangle from the plane it faces
-    most.
+    not tested here). Causes here: the side faces of a box mapped from only two of its axes, non-flat polygons
+    where bevels meet, mapped by their average normal, and small faces far from the centre whose UVs are large
+    numbers (they are stored as half floats, [assets.md](../assets.md#models-mwm)). Triangulate, map each triangle
+    from the plane it faces most, and keep UVs near zero.
   - `Model contains degenerated triangle (indices …)`: two corners of a triangle within 0.01 mm of each other
     *after* packing the positions (`ReportDegeneratedTriangles` with `MyUtils.IsWrongTriangle`, decompiled
     MwmBuilder 0.3.3). Packing rounds to steps of up to a few millimetres away from the origin

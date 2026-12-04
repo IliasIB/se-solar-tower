@@ -71,9 +71,9 @@ its own. The refinery has about 8 900 decal faces, the assembler about 4 600.
 
 - A mod that uses a DLC block's mesh, original or derived, must be flagged as needing that DLC
   ([publishing.md](../publishing.md#dlc-content)); both blocks above are Heavy Industry DLC.
-- This framework's choice: parts for its library are recreated in code, not copied from vanilla meshes, and refer to
-  vanilla materials and atlases only by name. The mod policy speaks of mods; a library in a shared repo is not one,
-  so copying meshes into it is avoided rather than argued.
+- This framework's choice ([decisions.md](../decisions.md)): where a vanilla model already has the part (tanks,
+  desks, lockers, pipes, light fixtures, doors, floors), the library takes it from the vanilla mesh (DLC ones
+  included, flagged as above) rather than recreating it in code; code-made parts are for what vanilla lacks.
 - To study one: `python3 tools/mwm_import.py --block <SubtypeId> --out <scratch>.blend`, then render it with each
   material in its own colour to see where accents and decals sit.
 

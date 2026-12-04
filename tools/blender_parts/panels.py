@@ -7,7 +7,7 @@ from mathutils import Vector
 
 import bmesh
 
-from .core import DARK, DARKER, PAINT, T, bevel_segments, box, chamfer_outline, finish, frame, join, prism
+from .core import DARK, DARKER, PAINT, T, bevel_segments, box, chamfer_outline, finish, frame, join, prism, spacing_at
 
 
 def plate(coll, name, w, h, t=0.05, chamfer=0.0, bevel=0.012, mat=PAINT, m=None):
@@ -63,9 +63,10 @@ def _frame_prism(coll, name, outer, hole, t, mat, m, bevel=0.01):
         bm.faces.new((ot[i], ot[j], it[j], it[i]))
         bm.faces.new((ib[i], ib[j], ob[j], ob[i]))
     rims = [bm.edges.get((loop[i], loop[(i + 1) % n])) for loop in (ot, it) for i in range(n)]
-    if bevel_segments(bevel):
+    sp = spacing_at([v.co for v in bm.verts], m)
+    if bevel_segments(bevel, sp):
         bmesh.ops.bevel(bm, geom=[e for e in rims if e],
-                    offset=bevel, segments=bevel_segments(bevel), profile=0.5, affect="EDGES", clamp_overlap=True)
+                    offset=bevel, segments=bevel_segments(bevel, sp), profile=0.5, affect="EDGES", clamp_overlap=True)
     return finish(coll, name, bm, mat, m=m)
 
 
@@ -81,7 +82,9 @@ def beam(coll, name, a, b, size=0.3, chamfer=None, mat=PAINT, groove=True, groov
     # (a strip laid on the face would sit too close to it: positions are stored at about 2 mm precision near a big
     # block's edge, and two surfaces that close flicker), with a dark strip lying in the bottom of each.
     outline = chamfer_outline(size, size, c)
-    gw, gd = size * 0.22, 0.012
+    # Groove depth: 12 mm, or three stored-position steps where the beam reaches far from the block's centre
+    sp = spacing_at([(x, y, z) for x in (-size, size) for y in (-size, size) for z in (0, d.length)], f)
+    gw, gd = size * 0.22, max(0.012, 3 * sp)
     if groove:
         x = size / 2
         right = [(x, -gw / 2), (x - gd, -gw / 2), (x - gd, gw / 2), (x, gw / 2)]
@@ -90,9 +93,9 @@ def beam(coll, name, a, b, size=0.3, chamfer=None, mat=PAINT, groove=True, groov
     parts = [prism(coll, name, outline, d.length, mat, bevel=0.008, m=f)]
     if groove:
         for s in (-1, 1):
-            # 8 mm thick in the 12 mm notch: its face clear of the notch's bottom by more than a stored-position step
-            parts.append(box(coll, f"{name}Groove{s}", (0.008, gw - 0.008, d.length - 0.02),
-                             (s * (size / 2 - gd + 0.004), 0, d.length / 2), groove_mat, m=f))
+            # Two thirds of the notch's depth: its face clear of the notch's bottom by more than a stored-position step
+            parts.append(box(coll, f"{name}Groove{s}", (gd * 2 / 3, gw - 0.008, d.length - 0.02),
+                             (s * (size / 2 - gd + gd / 3), 0, d.length / 2), groove_mat, m=f))
     return join(parts)
 
 

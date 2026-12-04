@@ -6,7 +6,7 @@ import math
 
 from mathutils import Vector
 
-from .core import DARK, DARKER, PAINT, STEEL, YELLOW, T, R, box, cyl, join, rod
+from .core import DARK, DARKER, PAINT, STEEL, YELLOW, T, R, box, cyl, join, rod, spacing_at
 from .panels import inset_panel, plate
 from .pipes import pipe
 
@@ -37,9 +37,11 @@ def vent(coll, name, w, h, slats=None, t=0.06, mat=PAINT, slat_mat=DARK, m=None)
                          inner=DARK, m=mm)]
     slats = slats or max(2, int((h - 0.12) / 0.07))
     inner_h = h - 2 * min(0.06, h / 6)
+    # 12 mm thick, thicker far from the block's centre, so the turned slat's corners stay apart in stored positions
+    st = max(0.012, 2 * spacing_at([(x, y, 0) for x in (-w / 2, w / 2) for y in (-h / 2, h / 2)], mm))
     for k in range(slats):
         y = -inner_h / 2 + (k + 0.5) * inner_h / slats
-        parts.append(box(coll, f"{name}Slat{k}", (w - 2 * min(0.06, h / 6) - 0.01, inner_h / slats * 0.9, 0.012),
+        parts.append(box(coll, f"{name}Slat{k}", (w - 2 * min(0.06, h / 6) - 0.01, inner_h / slats * 0.9, st),
                          (0, 0, 0), slat_mat, m=mm @ T(0, y, t * 0.5) @ R(math.radians(35), "X")))
     return join(parts)
 

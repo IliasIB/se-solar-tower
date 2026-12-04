@@ -37,14 +37,15 @@ UV_METRES = 1.25               # metres of surface per UV unit on tiling materia
 SHARP = 50.0                   # degrees: faces meeting at more than this get a hard edge
 BEVEL = 0.03                   # default edge bevel of boxes, metres
 MIN_SPACING = 0.004            # closest two vertices may be: the game packs positions in steps of up to ~3 mm near
-                               # 3.7 m from the centre, and corners closer than that collapse (MwmBuilder: degenerate)
+                               # 3.7 m from the centre, and corners closer than that collapse (MwmBuilder: degenerate);
+                               # farther out the step grows (depth_step), so parts there use spacing_at
 
 
-def bevel_segments(offset):
-    """Segments for a bevel of this size, or 0 for none, so its vertices stay MIN_SPACING apart."""
-    if offset < MIN_SPACING:
+def bevel_segments(offset, spacing=MIN_SPACING):
+    """Segments for a bevel of this size, or 0 for none, so its vertices stay `spacing` apart."""
+    if offset < spacing:
         return 0
-    return 2 if offset >= 2 * MIN_SPACING else 1
+    return 2 if offset >= 2 * spacing else 1
 
 
 def depth_step(position):
@@ -52,6 +53,14 @@ def depth_step(position):
     coordinates divided by w as half floats, whose step is 2^-10 between 1 and 2)."""
     w = max(1, min(2048, math.floor(max(abs(c) for c in position))))
     return w * 2.0 ** -10
+
+
+def spacing_at(points, m=None):
+    """Closest two vertices may be anywhere among these points (after m): MIN_SPACING, or a little more than the
+    stored-position step where the farthest of them lies."""
+    mm = _m(m)
+    reach = max((max(abs(c) for c in mm @ Vector(p)) for p in points), default=0.0)
+    return max(MIN_SPACING, 1.05 * depth_step((reach, 0, 0)))
 
 
 def reset():
@@ -116,8 +125,12 @@ def _m(m):
 # ---------------------------------------------------------------- mesh finishing
 
 def box_uv(bm, scale=UV_METRES):
-    """Box projection: each face mapped on the plane it faces most. MwmBuilder refuses meshes without UVs."""
+    """Box projection: each face mapped on the plane it faces most. MwmBuilder refuses meshes without UVs.
+    The faces mapped from each plane are then moved by whole units to centre on zero: tiling textures look the same,
+    and the half floats the game stores UVs in (finest near zero) keep small faces far from the block's centre from
+    collapsing to zero size."""
     uv = bm.loops.layers.uv.verify()
+    groups = ([], [], [])
     for f in bm.faces:
         n = f.normal
         a = max(range(3), key=lambda i: abs(n[i]))
@@ -125,6 +138,14 @@ def box_uv(bm, scale=UV_METRES):
         for loop in f.loops:
             co = loop.vert.co
             loop[uv].uv = (co[u] / scale, co[v] / scale)
+            groups[a].append(loop)
+    for loops in groups:
+        if not loops:
+            continue
+        us, vs = [loop[uv].uv.x for loop in loops], [loop[uv].uv.y for loop in loops]
+        du, dv = round((min(us) + max(us)) / 2), round((min(vs) + max(vs)) / 2)
+        for loop in loops:
+            loop[uv].uv = (loop[uv].uv.x - du, loop[uv].uv.y - dv)
 
 
 def weighted_normals(me, sharp=SHARP):
@@ -204,10 +225,11 @@ def box(coll, name, size, loc=(0, 0, 0), mat=None, bevel=0.0, segs=None, matrix=
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
     off = min(bevel, min(size) / 2.5)
-    if off > 0 and not collision and bevel_segments(off):
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=off, segments=min(segs or 2, bevel_segments(off)),
-                        profile=0.5, affect="EDGES", clamp_overlap=True)
     bmesh.ops.translate(bm, vec=Vector(loc), verts=bm.verts)
+    sp = spacing_at([v.co for v in bm.verts], _m(m) @ _m(matrix)) if off > 0 else MIN_SPACING
+    if off > 0 and not collision and bevel_segments(off, sp):
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=off, segments=min(segs or 2, bevel_segments(off, sp)),
+                        profile=0.5, affect="EDGES", clamp_overlap=True)
     o = finish(coll, name, bm, None if collision else mat, m=_m(m) @ _m(matrix))
     if collision:
         rigid(o, "BOX")
@@ -221,10 +243,17 @@ def cyl(coll, name, r, depth, loc=(0, 0, 0), axis="Z", mat=None, segs=16, r2=Non
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r,
                           radius2=r if r2 is None else r2, depth=depth)
-    if bevel > 0 and not collision and bevel_segments(bevel):
+    sp = MIN_SPACING
+    if bevel > 0:
+        # Where the rims end up: the bounding box of the cylinder, turned and moved as below
+        big = max(r, r if r2 is None else r2)
+        corners = [Vector((x, y, z)) for x in (-big, big) for y in (-big, big) for z in (-depth / 2, depth / 2)]
+        turn = {"X": Matrix.Rotation(math.pi / 2, 4, "Y"), "Y": Matrix.Rotation(math.pi / 2, 4, "X")}.get(axis, Matrix())
+        sp = spacing_at(corners, _m(m) @ _m(matrix) @ Matrix.Translation(Vector(loc)) @ turn)
+    if bevel > 0 and not collision and bevel_segments(bevel, sp):
         rims = [e for e in bm.edges if all(abs(abs(v.co.z) - depth / 2) < 1e-6 for v in e.verts)
                 and len(e.link_faces) == 2 and abs(e.link_faces[0].normal.dot(e.link_faces[1].normal)) < 0.9]
-        bmesh.ops.bevel(bm, geom=rims, offset=bevel, segments=bevel_segments(bevel), profile=0.5, affect="EDGES",
+        bmesh.ops.bevel(bm, geom=rims, offset=bevel, segments=bevel_segments(bevel, sp), profile=0.5, affect="EDGES",
                         clamp_overlap=True)
     if rot:
         bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(rot, 3, "Z"))
@@ -267,8 +296,9 @@ def prism(coll, name, outline, depth, mat, bevel=0.0, m=None):
         # Capped so the bevels at both ends of an edge never meet (MwmBuilder reports what is left as degenerate)
         shortest = min(math.dist(outline[i], outline[(i + 1) % n]) for i in range(n))
         bevel = min(bevel, depth / 2.5, shortest / 3)
-        if bevel_segments(bevel):
-            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=bevel_segments(bevel), profile=0.5,
+        sp = spacing_at([v.co for v in bm.verts], m)
+        if bevel_segments(bevel, sp):
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=bevel_segments(bevel, sp), profile=0.5,
                             affect="EDGES", clamp_overlap=True)
     # Caps may be concave (notched outlines): triangulate them here rather than leave it to the importer, then flip
     # edges so no triangle joins three vertices on one straight edge (a zero-area face)

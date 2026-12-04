@@ -4,7 +4,9 @@ SEUT makes the `.hkt` in three steps (SEUT source: `export/seut_ot_export.py`, `
 All three run under Wine without SEUT (verified here: Wine 11.22, Havok Content Tools 2013.1, a 2.5 m box):
 
 1. **Collision FBX** `<Name>.hkt.fbx`: the collision objects (at most 10, no unapplied modifiers, no `COMPOUND`
-   shape). SEUT's custom FBX exporter writes six properties on each Blender rigid body: `hkTypeRigidBody` =
+   shape). A block with more solid parts than that can join a part with what it stands against into one convex
+   hull (a wall and the cabinets along it): the hull also fills the space between them, so pick neighbours whose
+   gap nobody walks into (built here: Havok made 10 bodies from 10 such objects; how they feel in game not verified). SEUT's custom FBX exporter writes six properties on each Blender rigid body: `hkTypeRigidBody` =
    `hkRigidBody`, `mass`, `friction`, `restitution`, `hkTypeShape` = `hkShape`, `shapeType` (`Box`, `Sphere`,
    `Cylinder`, `Capsule`, `Hull`, `Mesh`), and `extraRadius` when the collision margin is on
    (`export/seut_custom_fbx_exporter.py`). **Blender's stock exporter does the same** when the object has these as

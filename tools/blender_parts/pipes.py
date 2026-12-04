@@ -43,7 +43,9 @@ def centreline(points, bend_r, steps=8):
             v = (math.sin((1 - t) * ang) / s) * v0 + (math.sin(t * ang) / s) * v1 if s > 1e-6 else v0
             out.append(ctr + v)
     out.append(pts[-1])
-    return out
+    # Two bends that use up a whole segment between them meet in one point: keep it once (a zero-length step
+    # gives zero-area faces)
+    return [p for i, p in enumerate(out) if i == 0 or (p - out[i - 1]).length > 1e-5]
 
 
 def pipe(coll, name, points, r, mat, bend_r=None, segs=12, steps=8, flanges=False, m=None):
@@ -115,7 +117,7 @@ def clamp(coll, name, at, axis, r, wall, mat=DARKER, m=None):
         f = m @ f
     strap = ring(coll, name, r * 1.18, r * 1.02, max(0.04, r * 0.5), mat, segs=16, m=f)
     reach = w.length
-    bracket = box(coll, name + "Bracket", (r * 0.8, max(reach - r - 0.015, 0.02), max(0.04, r * 0.5) * 0.8),
+    bracket = box(coll, name + "Bracket", (r * 0.8, max(reach - r - 0.015, 0.02), max(0.04, r * 0.5) * 0.6),
                   (0, (r + reach - 0.015) / 2, 0), mat, bevel=0.008, m=f)
     foot = box(coll, name + "Foot", (r * 1.8, 0.03, max(0.08, r * 0.9)), (0, reach - 0.015, 0), mat, bevel=0.006, m=f)
     return join([strap, bracket, foot])
@@ -129,13 +131,15 @@ def valve(coll, name, at, axis, r, up=(0, 0, 1), mat=DARKER, wheel=YELLOW, m=Non
     parts = [cyl(coll, name, r * 1.5, r * 2.6, (0, 0, 0), mat=mat, segs=16, bevel=r * 0.2, m=f)]
     stem = f @ R(-math.pi / 2, "X")   # local +Z of the stem = valve up
     parts.append(cyl(coll, name + "Bonnet", r * 0.8, r * 2.0, (0, 0, r * 2.0), mat=mat, segs=12, bevel=r * 0.1, m=stem))
-    parts.append(cyl(coll, name + "Stem", r * 0.15, r * 1.4, (0, 0, r * 3.5), mat=STEEL, segs=8, m=stem))
+    # Up to the hub's middle, so its end is not a few millimetres under the hub's face
+    parts.append(cyl(coll, name + "Stem", r * 0.15, r * 1.3, (0, 0, r * 3.45), mat=STEEL, segs=8, m=stem))
     parts.append(ring(coll, name + "Wheel", r * 1.6, r * 1.35, r * 0.25, wheel, segs=20, m=stem @ T(0, 0, r * 4.1)))
     parts.append(cyl(coll, name + "Hub", r * 0.3, r * 0.3, (0, 0, r * 4.1), mat=wheel, segs=12, m=stem))
     for k in range(3):
         a = k * 2 * math.pi / 3
         c, s = math.cos(a), math.sin(a)
-        parts.append(rod(coll, f"{name}Spoke{k}", (r * 0.25 * c, r * 0.25 * s, r * 4.1), (r * 1.4 * c, r * 1.4 * s, r * 4.1),
+        # Between hub and rim, not into either: a spoke's facets would lie a few millimetres under their faces
+        parts.append(rod(coll, f"{name}Spoke{k}", (r * 0.31 * c, r * 0.31 * s, r * 4.1), (r * 1.34 * c, r * 1.34 * s, r * 4.1),
                          r * 0.1, wheel, segs=6, m=stem))
     return join(parts)
 

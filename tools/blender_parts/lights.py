@@ -1,4 +1,4 @@
-"""Lights: emissive strips and indicator lamps in a housing.
+"""Lights: emissive strips, indicator lamps, floodlights and screens in a housing.
 
 The emissive material (`Emissive` by default) glows evenly over its whole atlas (the `_add` texture's emissive
 channel is flat), so UVs only pick the look of its colour map; they are mapped into the atlas's clean lower half.
@@ -8,7 +8,7 @@ The colour comes from the game (`Emissive` on functional blocks: working, off, d
 import bmesh
 from mathutils import Vector
 
-from .core import DARK, DARKER, EMISSIVE, GLASS, box, cyl, finish, join
+from .core import DARK, DARKER, EMISSIVE, GLASS, PLASTIC, box, cyl, finish, join
 
 CLEAN = (0.3, 0.12, 0.7, 0.4)    # u0, v0, u1, v1 in Blender UVs (v up): the even glow in the atlas's lower half
 BULB = (0.86, 0.42, 0.98, 0.48)  # the bright lens spot near its right edge
@@ -44,6 +44,12 @@ def indicator(coll, name, r=0.03, mat=EMISSIVE, housing=DARK, m=None):
     lens = _uv_box(coll, name, (r * 1.4, r * 1.4, r * 0.5), (0, 0, r * 0.45), mat, BULB, m=m)
     return join([cyl(coll, name + "Bezel", r * 1.25, r * 0.4, (0, 0, r * 0.2), mat=housing, segs=16, bevel=r * 0.1, m=m),
                  lens])
+
+
+def screen(coll, name, w, h, mat=EMISSIVE, bezel=PLASTIC, m=None):
+    """A flat display w x h: a bezel 2 cm thick with a glowing face set into its front."""
+    return join([box(coll, name + "Bezel", (w + 0.06, h + 0.06, 0.02), (0, 0, 0.01), bezel, bevel=0.006, m=m),
+                 _uv_box(coll, name, (w, h, 0.008), (0, 0, 0.022), mat, CLEAN, m=m)])
 
 
 def floodlight(coll, name, r=0.12, mat=EMISSIVE, housing=DARKER, m=None):

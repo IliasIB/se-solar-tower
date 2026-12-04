@@ -13,8 +13,8 @@ Runs Blender headless on the file (BLENDER or blender on PATH) and checks every 
   sliver    triangles with two corners on one point once their positions are packed as the game stores them
             (PositionPacker: x/w, y/w, z/w as half floats, w = floor of the largest coordinate; steps of about 3 mm at
             3.7 m from the centre): exactly what MwmBuilder reports as degenerate (decompiled MwmBuilder 0.3.3).
-  uv        triangles whose three UVs coincide or lie on a line: MwmBuilder warns that such a face can make the whole
-            model shaderless.
+  uv        triangles whose three UVs coincide or lie on a line once stored as half floats (as the .mwm stores them):
+            MwmBuilder warns that such a face can make the whole model shaderless.
   bounds    with --cells X Y Z (Blender axes, large grid 2.5 m or --grid small 0.5 m): mesh parts outside the block,
             which is centred on the origin.
 
@@ -66,7 +66,8 @@ for coll in colls:
                 res["sliver"][f"{coll.name}/{o.name}"] += 1
                 continue
             if uv:
-                p, q, r = [l[uv].uv for l in f.loops]
+                # As stored: half floats, v pointing down (kb/assets.md, models)
+                p, q, r = [Vector((half(l[uv].uv.x), half(1.0 - l[uv].uv.y))) for l in f.loops]
                 if abs((q - p).cross(r - p)) < 1e-12:
                     res["uv"][f"{coll.name}/{o.name}"] += 1
             if f.calc_area() < 1e-6:

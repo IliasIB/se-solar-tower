@@ -57,8 +57,16 @@ Blender is in [model-pipeline.md](model-pipeline.md).
     block's outside, are hidden and do not matter.
   - Corners closer than a step can land on one point: MwmBuilder then reports a degenerate triangle
     ([model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#building-one-model)). Keep vertices about 4 mm
-    apart on large blocks (bevels of 2–3 mm in two segments failed, at 3.6 m).
-  - `tools/model_check.py` finds both in a `.blend` before building.
+    apart on large blocks (bevels of 2–3 mm in two segments failed, at 3.6 m), and a step apart farther out: on a
+    5×3×5 block, parts reach 8–9 m from the centre where the step is 8 mm, and 8 mm bevels, 12 mm grooves and 12 mm
+    thick slats collapsed there (verified here with `model_check.py`, which runs MwmBuilder's own test).
+    `tools/blender_parts` sizes its bevels, beam grooves and vent slats from where they end up.
+  - Texture coordinates are half floats too, so their precision falls the farther they are from zero: a box
+    projection in metres from the block's centre gives a 1 cm face 8 m out UVs of about 6 ± 0.008, which round to
+    one point (MwmBuilder: "UV is 0-size", [model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#building-one-model)).
+    Moving each part's UVs by whole units towards zero leaves tiling textures as they were and fixes it (verified
+    here: the warnings went away).
+  - `tools/model_check.py` finds all three in a `.blend` before building.
 - `.mwm` files must sit under a folder named `Models` ([mod-structure.md](mod-structure.md)).
 - Many vanilla models (5002 of 24162 `.mwm` files, game build 26815036) are split: `<Name>.mwm` holds the
   dummies, sections, LODs and collision, and a `GeometryDataAsset` tag names the file with the mesh,
