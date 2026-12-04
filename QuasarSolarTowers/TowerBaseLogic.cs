@@ -144,6 +144,19 @@ namespace QuasarSolarTowers
             return base.IsSerialized();
         }
 
+        // ---- Lights and screens of the engine room, clients only (TowerSession.UpdateVisuals): Emissive4, white while
+        // the turbine can run, amber while the block is on but has no heat, dark when off or damaged (the game does not
+        // light Emissive on upgrade modules). Set again every update: a model change (build stage, damage) resets it.
+        public void UpdateLights()
+        {
+            if(!Block.IsWorking)
+                Block.SetEmissiveParts("Emissive4", Color.Black, 0);
+            else if(syncMaxOutput != null && syncMaxOutput.Value > 0)
+                Block.SetEmissiveParts("Emissive4", Config.RoomLight, 1);
+            else
+                Block.SetEmissiveParts("Emissive4", Config.RoomLightIdle, 0.6f);
+        }
+
         void Refresh()
         {
             Block.RefreshCustomInfo();

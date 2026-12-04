@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 4b: parts library done and checked in game)
+**Last updated:** 2026-12-04 (base rebuilt as an engine room; next: rework it with vanilla parts)
 
 ## State
 
@@ -27,23 +27,42 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 3. **Visuals** ✅ in single player: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
 4. **Real models** ✅ in game: heliostat, receiver, segment, base (`art/*.py`).
-4b. **Model refinement** ◐ step 1 ✅ vanilla analysed ([kb/model-pipeline/detailing.md](kb/model-pipeline/detailing.md));
+4b. **Model refinement** ◐ **Immediate next step: the user's review of the base (2026-12-04), pull from vanilla
+   instead of making things from scratch, and add what is pulled to the library** (`tools/blender_parts/`, a new
+   module that imports vanilla meshes with `mwm_import.py`; DLC is fine, flag it):
+   - tanks: use the small lab hydrogen tanks;
+   - desk and PC: use the captain's desk;
+   - pipes: use the *Pipes Straight 1/2/…* blocks' meshes;
+   - lights: use vanilla light fixtures; ours are emissive but cast no light (real light needs a light source:
+     a script-made light or similar, to look into);
+   - cabinets: use the Lockers;
+   - doorway: too big; make it like the Centered Door;
+   - floor: too plain; use the Centered Door's floor;
+   - gauges: the gauge decal plastered everywhere looks like a pasted picture; use real (vanilla) instruments.
+   Then the in-game test of the base, then heliostat, receiver and segment the same way.
+   Earlier:  step 1 ✅ vanilla analysed ([kb/model-pipeline/detailing.md](kb/model-pipeline/detailing.md));
    step 2 ✓ parts library `tools/blender_parts/` checked in game (flicker fixed and re-checked); its lights stay
    dark (skipped for now). Step 3: rebuild the four models with it
-   (`art/parts.py` is this mod's entry), LOD0 near 10 m, each passing `tools/model_check.py` (today they show
-   flicker spots: heliostat leg flanges, receiver header lips, base flanges, casings and risers).
+   (`art/parts.py` is this mod's entry), each passing `tools/model_check.py`. **Base** ◐ rebuilt as a walk-in engine
+   room after the user's sketch (`art/reference/base_engine_room.jpg`), built and deployed, waiting for the in-game
+   test (log 2026-12-04). Heliostat, receiver, segment: still to do (today they show flicker spots: heliostat leg
+   flanges, receiver header lips).
 5. **Balance**: ore-per-MW sheet against solar, wind, hydrogen engine, reactors; component costs; survival playtest.
 6. **Release prep**: description, thumbnail, localisation. The user publishes.
 7. **Extras**: stowing, beams (line billboards work from mods), LCD app.
 
 ## Waiting on the user
 
-Nothing.
+- Nothing until the reworked base is ready; the in-game list in the log (2026-12-04, "base rebuilt as an engine
+  room") still applies to it.
 
 ## Not verified yet
 
 - The library's lights: `Emissive` stays dark on an `UpgradeModule` (seen in game); why not looked into (the
-  game may light other emissive names on upgrade modules, or none).
+  game may light other emissive names on upgrade modules, or none). The base uses `Emissive4` from its script
+  instead: not seen in game yet.
+- The base's collision: ten shapes, the side walls joined with the cabinets, manifold and tanks as convex hulls;
+  the column, pump and chair have none. The doorway's 20 cm ramp: whether a character walks up it.
 - MwmBuilder's claim that a zero-size UV face makes the whole model shaderless.
 
 - `OnIsStaticChanged` fires when a grid switches station/ship.
@@ -83,4 +102,13 @@ Carry them over with `tools/framework_sync.py push` when the user asks.
   `kb/model-pipeline/detailing.md`: building decals, the emissive atlas, the library.
 - Wine: running `texconv` without `WINEPREFIX` falls back to `~/.wine`, where Wine Mono's installer opens unseen and
   the call hangs; always go through `mwm_build.py`'s prefix (not yet in the KB: decide where it belongs).
+- `tools/blender_parts`: bevels, beam grooves and vent slats sized from where the part ends up (`spacing_at`);
+  `box_uv` moves each projection plane's UVs towards zero; `pipes.centreline` drops duplicate points; valve spokes
+  and clamp brackets clear of neighbouring faces; `lights.screen` (new).
+- `kb/decisions.md` + `kb/model-pipeline/detailing.md`: the library pulls parts from vanilla models (DLC included)
+  instead of recreating them.
+- `tools/model_check.py`: UVs tested at half-float precision (it missed MwmBuilder's "UV is 0-size" before).
+- `kb/assets.md`: the step grows with distance (8 mm at 8–9 m), UVs are half floats too; `kb/model-pipeline/mwmbuilder.md`:
+  that cause of the zero-size UV warning; `kb/model-pipeline/collision.md`: joining parts into hulls under the
+  10-shape limit.
 - `tools/mwm_info.py`: its `bounds` line looks wrong (min above max on some axes); not looked into.

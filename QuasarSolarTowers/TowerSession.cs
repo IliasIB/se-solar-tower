@@ -150,8 +150,12 @@ namespace QuasarSolarTowers
             }
 
             if(tick % Config.GlowPeriod == 0)
+            {
                 foreach(var r in Receivers)
                     r.UpdateGlow();
+                foreach(var b in Bases)
+                    b.UpdateLights();
+            }
         }
 
         void UpdatePools(bool display)

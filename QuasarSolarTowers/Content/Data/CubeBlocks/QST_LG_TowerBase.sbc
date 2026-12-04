@@ -7,7 +7,7 @@
         <SubtypeId>QST_LG_TowerBase</SubtypeId>
       </Id>
       <DisplayName>Solar Tower Base</DisplayName>
-      <Description>The power block of a solar tower: stores the heat its receivers collect and runs a turbine from it, day and night. Build tower segments on top and a solar receiver at the top. Runs at half efficiency in vacuum.</Description>
+      <Description>The power block of a solar tower, a walk-in engine room: stores the heat its receivers collect and runs a turbine from it, day and night. Build tower segments on top and a solar receiver at the top. Runs at half efficiency in vacuum.</Description>
       <Icon>Textures\GUI\Icons\QST_LG_TowerBase.dds</Icon>
       <CubeSize>Large</CubeSize>
       <BlockTopology>TriangleMesh</BlockTopology>
@@ -28,7 +28,9 @@
       <MountPoints>
         <MountPoint Side="Back" StartX="0" StartY="0" EndX="5" EndY="3" />
         <MountPoint Side="Bottom" StartX="0" StartY="0" EndX="5" EndY="5" Default="true" />
-        <MountPoint Side="Front" StartX="0" StartY="0" EndX="5" EndY="3" />
+        <MountPoint Side="Front" StartX="0" StartY="0" EndX="2" EndY="3" />
+        <MountPoint Side="Front" StartX="3" StartY="0" EndX="5" EndY="3" />
+        <MountPoint Side="Front" StartX="2" StartY="1.2" EndX="3" EndY="3" />
         <MountPoint Side="Left" StartX="0" StartY="0" EndX="5" EndY="3" />
         <MountPoint Side="Right" StartX="0" StartY="0" EndX="5" EndY="3" />
         <MountPoint Side="Top" StartX="0" StartY="0" EndX="5" EndY="5" />

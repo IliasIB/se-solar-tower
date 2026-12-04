@@ -68,6 +68,9 @@ Each one replaces the whole vanilla definition and must be re-checked after game
 | 2026-12-04 | Heat pool = all receivers and bases on one grid; the heat is stored in the bases, split by capacity | Survives grid splits and merges without bookkeeping |
 | 2026-12-04 | Heliostats draw no power and do not shade or block each other (their mirrors have no collision) in v1 | Simpler and cheaper; revisit if the field puzzle is too easy |
 | 2026-12-04 | Phase 2 numbers: heliostat 0.4 MW heat, full strength to 150 m, 70 % at the 400 m limit; receiver cap 50 MW heat; turbine 20 MW, 40 % (20 % in vacuum); base stores 60 MWh heat. All in `Config.cs` | Starting points for phase 5 |
+| 2026-12-04 | Base is a walk-in engine room after the user's sketch (`art/reference/base_engine_room.jpg`): doorway in the Front face, salt tanks at the back, turbine under a vertical steam-generator column, desk, cabinets, manifold; no mountpoints over the doorway | Chosen by the user (walk-in room, sketch + tanks) |
+| 2026-12-04 | Base lights and screens use `Emissive4`, set by its script (white when the turbine can run, amber without heat, dark when off) | The game does not light `Emissive` on upgrade modules |
+| 2026-12-04 | Models reuse vanilla parts (DLC included) wherever vanilla has them | The user, after reviewing the from-scratch base |
 
 ## Open questions
 

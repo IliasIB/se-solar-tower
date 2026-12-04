@@ -45,6 +45,8 @@ namespace QuasarSolarTowers
         public static readonly Color GlowLow = new Color(255, 40, 0);    // receiver colour at a trickle of heat
         public static readonly Color GlowMid = new Color(255, 120, 20);  // at half its intake cap
         public static readonly Color GlowHigh = new Color(255, 235, 190); // at its intake cap
+        public static readonly Color RoomLight = new Color(225, 238, 255);    // base's lights and screens, turbine running
+        public static readonly Color RoomLightIdle = new Color(255, 150, 40); // base on, but no heat to run on
 
         // Raycasts
         public const double RayStartOffset = 4.5;       // metres from a heliostat's centre: outside its own 2x2x2 cells
