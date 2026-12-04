@@ -98,6 +98,11 @@ in place and facing the right way, no errors in the log).
   here: a top-level `Screen_section` gave no section; parented to the root mesh, its `highlight` works in game.
 - **Subpart axes**: SEUT exports a subpart model with `axis_forward='-Z'` instead of `'Z'`, the parent with `'Z'`
   (`export_to_fbxfile`). With the stock exporter that gives the right result: an asymmetric subpart sat at its
-  empty and faced the way it did in Blender (verified here).
+  empty and faced the way it did in Blender (verified here). What scripts see: the subpart model's contents sit
+  rotated 180° about Up in the subpart's own frame (Blender front = the subpart's local Backward, +Z), and the
+  parent's `subpart_` dummy matrix holds the opposite 180° turn (X and Z negated, read back with `mwm_info.py
+  --matrix`), so the two cancel. A `subpart_` dummy inside a subpart model has no turn. Verified here in game with
+  nested subparts built by `mwm_build.py`: dropping the dummy's turn put the mesh backwards. A script that rotates
+  subparts must keep the start matrices ([mod-scripting.md](../mod-scripting.md#recipes)).
 - MwmBuilder output is not byte-for-byte reproducible: two builds of the same input differ in 16 bytes
   (verified here), so compare `.mwm` files by content, not by hash.

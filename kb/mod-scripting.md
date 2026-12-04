@@ -67,12 +67,54 @@ Facts from THDigi's example comments (not otherwise verified here):
   controllers, solar panels or oxygen farms (they replace their game logic). Track those entities from a session
   component instead.
 - Get a block's logic from elsewhere with `entity.GameLogic?.GetAs<YourLogic>()`.
-- One logic class can serve several types with one descriptor attribute per type.
+- **One descriptor per class.** `MyEntityComponentDescriptor` has `AttributeUsage(AttributeTargets.Class)` without
+  `AllowMultiple` (decompiled `VRage.Game.dll`), so a second one is compile error CS0579. For several block types,
+  put the logic in an abstract base class and give each type an empty subclass with its own descriptor (verified
+  here: compiles and passes the MDK2 analyzer; that the game attaches each subclass is not verified).
 
 Other entry points: text surface scripts (LCD apps, `MyTSSCommon`,
 [wiki recipe](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/Recipes/LCD_App_Mod_Script)), terminal controls
 (`MyAPIGateway.TerminalControls`), and hidden session components retrieved with `TryGetComponentByInterfaceType()`
 ([wiki](https://spaceengineers.wiki.gg/wiki/Modding/Reference/Programming/Session_Components)).
+
+## Recipes
+
+Verified here in game with a throwaway test mod (game version 01_211_019) unless marked otherwise.
+
+- **Sun direction:** `Sandbox.Game.MyVisualScriptLogicProvider.GetSunDirection()` returns the unit vector towards
+  the sun (`MySector.SunProperties.SunDirectionNormalized`, decompiled `Sandbox.Game.dll`). Whitelisted for mods. It
+  is one direction for the whole world (planets do not rotate); day and night on a planet come from the planet
+  being in the way. A line drawn along it pointed at the sun in game.
+- **Is the sun visible from a point:** `MyAPIGateway.Physics.CastLongRay(from, from + sun * 100000, out hit, true)`
+  returns false when nothing is in the way; at night or behind a wall it hits the blocker (voxels and grids).
+- **A power source made by a script:** the grid adds a block's `MyResourceSourceComponent` to its power system when
+  the block joins the grid's systems (`MyCubeGridSystems.RegisterInSystems`, decompiled), for any block class but
+  plain `MyCubeBlock`. So in the logic component's `Init`: `new MyResourceSourceComponent()`, `Init(` a resource
+  distribution group from `ResourceDistributionGroups.sbc` (e.g. `Reactors`) `, new MyResourceSourceInfo {
+  ResourceTypeId = MyResourceDistributorComponent.ElectricityId, DefinedOutput = <MW>, … })`, then
+  `Entity.Components.Add(source)`. Change `SetMaxOutputByType(...)` at runtime; the grid draws what it needs up to
+  that, readable as `CurrentOutput`. Worked on a `TerminalBlock` and an `UpgradeModule` (which keeps its on/off):
+  loads ran and output fell to 0 when the script set 0. Use a block type without its own source, since a container
+  holds one component per type. Multiplayer (clients' view of that output) not verified.
+- **Rotating subparts, nested:** `block.TryGetSubpart("Name", out MyEntitySubpart sp)`, and on that subpart again
+  for a child subpart; keep its starting `PositionComp.LocalMatrixRef` and each frame
+  `PositionComp.SetLocalMatrix(ref m)` with `m = Matrix.CreateRotationY(a) * start` (rotation about the subpart's own
+  origin; local Forward is −Z, Up +Y). Keep the start matrix whole, rotation included: it can hold a 180° turn
+  that matches how the subpart's mesh sits, so a mesh built facing Blender's front faces the subpart's local
+  Backward ([model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md#lods-build-stages-and-subparts)). Subparts are
+  recreated when the model changes (build stage, damage): look them up again when `Closed`.
+- **Aiming an azimuth/elevation mount** (two nested subparts from `mwm_build.py`, as above): with `d` the wanted
+  direction of the front in the block's axes (`Vector3D.TransformNormal(dir, MatrixD.Transpose(block.WorldMatrix))`),
+  `az = atan2(-d.X, -d.Z)`, `el = -asin(d.Y)`, outer `m = CreateRotationY(az) * outerStart`, inner
+  `m = CreateRotationX(el) * innerStart`; the front is then the inner subpart's `WorldMatrix.Backward`. For a
+  mirror reflecting the sun at a target, `dir = normalize(sun + normalize(target - mirror))`. Verified here: the
+  reflected ray `r = 2(n·s)n − s` hit the target at several sun heights.
+- **Emissive at runtime:** `subpart.SetEmissiveParts("<material>", color, intensity)` (also on blocks) changes the
+  glow every frame; tested with the vanilla material `Emissive4` pulsing 0–1. Avoid `Emissive` and `Display`: the
+  game sets those on blocks and their subparts itself (`MyCubeBlock.GetDefaultEmissiveParts`, decompiled).
+- **Line billboards:** `MyTransparentGeometry.AddLineBillboard(MyStringId.GetOrCompute("Square"), color, origin,
+  direction, length, thickness)` in a session component's `Draw()` draws for that frame. So mods may draw beams.
+- **Static grid:** `IMyCubeGrid.IsStatic` (shown correctly in game); `OnIsStaticChanged` not verified.
 
 ## Performance
 
