@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 4: receiver and segment models tested in game)
+**Last updated:** 2026-12-04 (phase 4: base model built, not tested in game)
 
 ## State
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Projects | ◐ scaffolded | [MOD.md](MOD.md#projects) |
 | Design | ✅ decided with the user | [MOD.md](MOD.md#decisions) |
-| Content | ◐ heliostat, receiver and segment modelled, base still a placeholder, heat system in C# | `QuasarSolarTowers/`, `art/` |
+| Content | ◐ all four blocks modelled (base not tested in game), heat system in C# | `QuasarSolarTowers/`, `art/` |
 | Tested in game | ◐ phases 2 and 3, and the heliostat, receiver and segment models, in single player | |
 | Published | ❌ | [MOD.md](MOD.md#published) |
 
@@ -26,15 +26,15 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
    demand, vacuum penalty; storage saved with the world; multiplayer through `MySync` fields; terminal detailed info.
 3. **Visuals** ✅ in single player: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
-4. **Real models** ◐ heliostat ✅ in game (`art/heliostat.py`); receiver ✅ in game (`art/receiver.py`); segment ✅ in game (`art/segment.py`); then base: LODs, build stages, collision, icons; the user reviews
-   renders.
+4. **Real models** ◐ heliostat ✅ in game (`art/heliostat.py`); receiver ✅ in game (`art/receiver.py`); segment ✅ in game (`art/segment.py`); base built (`art/base.py`), waiting on the user's render review
+   and in-game test.
 5. **Balance**: ore-per-MW sheet against solar, wind, hydrogen engine, reactors; component costs; survival playtest.
 6. **Release prep**: description, thumbnail, localisation. The user publishes.
 7. **Extras**: stowing, beams (line billboards work from mods), LCD app.
 
 ## Waiting on the user
 
-Nothing.
+- Review the base renders, then test the base in game (list in the log, 2026-12-04 *phase 4, base model*).
 
 
 ## Not verified yet
