@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 4: receiver and segment models built, not tested in game)
+**Last updated:** 2026-12-04 (phase 4: receiver and segment models tested in game)
 
 ## State
 
@@ -9,7 +9,7 @@
 | Projects | ◐ scaffolded | [MOD.md](MOD.md#projects) |
 | Design | ✅ decided with the user | [MOD.md](MOD.md#decisions) |
 | Content | ◐ heliostat, receiver and segment modelled, base still a placeholder, heat system in C# | `QuasarSolarTowers/`, `art/` |
-| Tested in game | ◐ phases 2 and 3 in single player | |
+| Tested in game | ◐ phases 2 and 3, and the heliostat, receiver and segment models, in single player | |
 | Published | ❌ | [MOD.md](MOD.md#published) |
 
 ## Next
@@ -26,7 +26,7 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
    demand, vacuum penalty; storage saved with the world; multiplayer through `MySync` fields; terminal detailed info.
 3. **Visuals** ✅ in single player: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
-4. **Real models** ◐ heliostat ✅ in game (`art/heliostat.py`); receiver built, renders approved, not in game (`art/receiver.py`); segment built, not in game (`art/segment.py`); then base: LODs, build stages, collision, icons; the user reviews
+4. **Real models** ◐ heliostat ✅ in game (`art/heliostat.py`); receiver ✅ in game (`art/receiver.py`); segment ✅ in game (`art/segment.py`); then base: LODs, build stages, collision, icons; the user reviews
    renders.
 5. **Balance**: ore-per-MW sheet against solar, wind, hydrogen engine, reactors; component costs; survival playtest.
 6. **Release prep**: description, thumbnail, localisation. The user publishes.
@@ -34,8 +34,7 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 
 ## Waiting on the user
 
-- In-game test of the receiver model (steps in the log, 2026-12-04 receiver entry).
-- Review of the segment renders, and its in-game test (steps in the log, 2026-12-04 segment entry).
+Nothing.
 
 
 ## Not verified yet
