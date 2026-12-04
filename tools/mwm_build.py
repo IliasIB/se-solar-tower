@@ -38,7 +38,10 @@ What the .blend must look like:
     the <MountPoints> for the block definition, with the block's <Size> taken from the main model's bounding box
     (which must be centred on the origin) and --grid. Custom properties Default, Enabled, ExclusionMask,
     PropertiesMask, PressurizedWhenOpen, PressurizedWhenClosed, CouplingTag, AllowCouplingWithItself become the
-    attributes of the same name (kb/sbc.md#mountpoints).
+    attributes of the same name (kb/sbc.md#mountpoints). A top-level collection "MountPoints BS<n>" holds the whole
+    set the block has at build stage n (it may be empty); a stage without one keeps the previous stage's set, as the
+    game does. The tool prints the <MountPointOverrides> for the sides that change; a side that becomes empty gets
+    one disabled zero-size mountpoint.
   - Mirroring: for a block (not --subpart) the tool works out MirroringX/Y/Z from the main model's surface: the
     rotation that best makes it look like its mirror image across each axis (kb/sbc.md#mirroring). It warns when
     none does well; such a block needs a mirrored variant named in <MirroringBlock>.
@@ -140,12 +143,18 @@ scene = bpy.context.scene
 # collection names) each make one model; without a Main collection the whole scene is the main model.
 # Key: (build stage, LOD); 0 = none.
 ROLE = re.compile(r"^(?:(main)|lod(\d+)|bs(\d+)(?:[ _]lod(\d+))?)(?=$|[\s(])", re.I)
-MOUNT = re.compile(r"^mount ?points?(?=$|[\s(])", re.I)  # SEUT: "Mountpoints (<SubtypeId>)"
+# SEUT: "Mountpoints (<SubtypeId>)"; "MountPoints BS<n>": the mountpoints the block has at build stage n.
+MOUNT = re.compile(r"^mount ?points?(?:[ _]bs(\d+))?(?=$|[\s(])", re.I)
 groups, lod_cols, unnamed = {}, {}, []
 mp_cols = [c for c in scene.collection.children if MOUNT.match(c.name)]
-if len(mp_cols) > 1:
-    err(f"more than one mountpoint collection: {', '.join(c.name for c in mp_cols)}")
-mp_objs = {o for c in mp_cols for o in c.all_objects}
+mp_stage = {}  # collection -> build stage (0 = the built block)
+for c in mp_cols:
+    n = int(MOUNT.match(c.name).group(1) or 0)
+    if n in mp_stage.values():
+        err(f"more than one mountpoint collection for {'build stage ' + str(n) if n else 'the block'}: "
+            f"{', '.join(x.name for x in mp_stage if mp_stage[x] == n)}, {c.name}")
+    mp_stage[c] = n
+mp_objs = {o: mp_stage[c] for c in mp_cols for o in c.all_objects}
 for c in scene.collection.children:
     if c in mp_cols:
         continue
@@ -323,13 +332,14 @@ for (bs, lod), (col, objs) in sorted(groups.items()):
 # Mountpoints: each mesh in the MountPoints collection is a flat rectangle on a face of the block. The side and
 # coordinates are worked out outside Blender (mountpoints() in mwm_build.py); here only world positions.
 report["mountpoints"] = []
+report["mountpoint_stages"] = sorted(mp_stage.values())
 for o in sorted(mp_objs, key=lambda o: o.name):
     if o.type != "MESH":
         continue
     mw = o.matrix_world
     props = {k: (v if isinstance(v, (bool, int, float, str)) else str(v)) for k, v in o.items()}
     report["mountpoints"].append({"name": o.name, "verts": [list(mw @ v.co) for v in o.data.vertices],
-                                  "props": props})
+                                  "props": props, "stage": mp_objs[o]})
 main = next((m for m in models if m["bs"] == 0 and m["lod"] == 0), None)
 if main and main["visual"]:
     pts = [o.matrix_world @ Vector(c) for o in main["visual"] for c in o.bound_box]
@@ -800,12 +810,19 @@ def models_rel(out: Path) -> list[str] | None:
     return list(parts[idx[-1]:]) if idx else None
 
 
-def build_progress_snippet(rel: list[str], name: str, stages: int) -> str:
+def build_progress_snippet(rel: list[str], name: str, stages: int, overrides: dict | None = None) -> str:
     # Even steps, the last one 1.00, like SEUT's export_sbc and the vanilla definitions (0.33, 0.66, 1.00).
     lines = ["<BuildProgressModels>"]
     for n in range(1, stages + 1):
         bound = 1.0 if n == stages else int(n / stages * 100) / 100
-        lines.append(f'    <Model BuildPercentUpperBound="{bound:.2f}" File="{chr(92).join(rel)}\\{name}_BS{n}.mwm" />')
+        model = f'<Model BuildPercentUpperBound="{bound:.2f}" File="{chr(92).join(rel)}\\{name}_BS{n}.mwm"'
+        mps = (overrides or {}).get(n)
+        if not mps:
+            lines.append(f"    {model} />")
+            continue
+        lines += [f"    {model}>", "        <MountPointOverrides>"]
+        lines += ["            <MountPoint " + " ".join(f'{k}="{v}"' for k, v in a.items()) + " />" for a in mps]
+        lines += ["        </MountPointOverrides>", "    </Model>"]
     lines.append("</BuildProgressModels>")
     return "\n".join(lines)
 
@@ -895,6 +912,43 @@ def mountpoints(mps: list[dict], size: tuple[int, int, int], grid: float) -> tup
             attrs[attr] = str(value).lower() if isinstance(value, bool) else str(value)
         out.append({"name": mp["name"], "attrs": attrs})
     return out, errs, warns
+
+
+def default_mountpoints(size: tuple[int, int, int]) -> list[dict]:
+    """What a block without <MountPoints> gets: every face fully mountable (decompiled InitMountPoints)."""
+    out = []
+    for side, (_, ex, ey, _, _) in MP_SIDES.items():
+        dx = sum(abs(e) * s for e, s in zip(ex, size))
+        dy = sum(abs(e) * s for e, s in zip(ey, size))
+        out.append({"Side": side, "StartX": "0", "StartY": "0", "EndX": str(dx), "EndY": str(dy)})
+    return out
+
+
+def stage_overrides(main: list[dict] | None, stage_sets: dict[int, list[dict]], stages: int,
+                    size: tuple[int, int, int]) -> tuple[dict[int, list[dict]], list[str]]:
+    """<MountPointOverrides> per build stage. stage_sets[n] is the whole set of mountpoint attributes the block should
+    have at stage n. The game starts each stage from the previous stage's set (stage 1 from <MountPoints>) and
+    replaces every side an override names (decompiled InitMountPoints, kb/sbc.md#mountpoints), so only the sides
+    that differ are written; a side that must become empty gets one disabled zero-size mountpoint. Returns
+    (overrides, errors)."""
+    errs = [f"mountpoint collection for build stage {n}, but the model has "
+            f"{stages} build stage{'s' if stages != 1 else ''}" for n in sorted(stage_sets) if n > stages]
+    current = list(main) if main else default_mountpoints(size)
+    out: dict[int, list[dict]] = {}
+    canon = lambda mps: sorted(tuple(sorted(a.items())) for a in mps)  # noqa: E731
+    for n in range(1, stages + 1):
+        if n not in stage_sets:
+            continue
+        target = stage_sets[n]
+        for side in MP_SIDES:
+            have = [a for a in current if a["Side"] == side]
+            want = [a for a in target if a["Side"] == side]
+            if canon(have) == canon(want):
+                continue
+            out.setdefault(n, []).extend(want or [{"Side": side, "StartX": "0", "StartY": "0", "EndX": "0",
+                                                   "EndY": "0", "Enabled": "false"}])
+            current = [a for a in current if a["Side"] != side] + want
+    return out, errs
 
 
 def definition_snippet(size: tuple[int, int, int], mirror: dict, mps: list[dict], icon: str | None = None) -> str:
@@ -1298,15 +1352,27 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         rep["errors"] += errs
         for n, params in custom.items():
             print(f"  custom material {n}: " + ", ".join(f"{k}={v}" for k, v in params.items()))
-    mp_list, size, mirror = [], None, {}
+    mp_list, size, mirror, stage_mps, mp_overrides = [], None, {}, {}, {}
     if subpart and rep.get("mountpoints"):
         rep["errors"].append("mountpoints belong to the block's main model, not a subpart")
     elif not subpart and rep.get("main_bounds"):
         size, w = block_size(rep["main_bounds"], GRID[grid])
-        if rep.get("mountpoints"):
-            mp_list, e, w2 = mountpoints(rep["mountpoints"], size, GRID[grid])
+        if rep.get("mountpoints") or rep.get("mountpoint_stages"):
+            by_stage: dict[int, list[dict]] = {n: [] for n in rep.get("mountpoint_stages", [])}
+            for mp in rep["mountpoints"]:
+                by_stage.setdefault(mp.get("stage", 0), []).append(mp)
+            for n, mps in sorted(by_stage.items()):
+                done, e, w2 = mountpoints(mps, size, GRID[grid])
+                rep["errors"] += e
+                w += w2
+                if n == 0:
+                    mp_list = done
+                else:
+                    stage_mps[n] = [d["attrs"] for d in done]
+            stages_n = sum(1 for m in models if m["bs"] and not m["lod"])
+            mp_overrides, e = stage_overrides([d["attrs"] for d in mp_list] if 0 in by_stage else None,
+                                              stage_mps, stages_n, size)
             rep["errors"] += e
-            w += w2
         if rep.get("main_tris"):
             tris = [(t[0],) + tuple(blender_to_model(v) for v in t[1:]) for t in rep["main_tris"]]
             for axis, ranked in mirroring(tris).items():
@@ -1382,7 +1448,7 @@ def build(blend: Path, name: str, out: Path, work: Path, subpart: bool, textures
         shutil.copyfile(mwm, out / mwm.name)
         written.append(out / mwm.name)
     stages = sum(1 for m in models if m["bs"] and not m["lod"])
-    stages_xml = build_progress_snippet(rel, name, stages) if stages else None
+    stages_xml = build_progress_snippet(rel, name, stages, mp_overrides) if stages else None
     if stages_xml:
         print("build stages for the block definition:\n" + stages_xml)
     if icon:

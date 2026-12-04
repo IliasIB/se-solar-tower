@@ -65,7 +65,8 @@ highlight).
    nodes with `_cm`/`_ng`/`_add`/`_alphamask` images (sources in `art/`) and pass `--textures
    <Project>/Content/Textures/Models/<…>`; the tool converts them with texconv (the tool's docstring has the
    details). Mountpoints: flat meshes (planes) on the block's outer faces in a top-level `MountPoints`
-   collection ([sbc.md](sbc.md#mountpoints)); the tool prints `<Size>`, `<MirroringX/Y/Z>` ([sbc.md](sbc.md#mirroring))
+   collection ([sbc.md](sbc.md#mountpoints)), and optionally the whole set for build stage n in `MountPoints BS<n>`
+   (a stage without one keeps the previous stage's); the tool prints `<Size>`, `<MirroringX/Y/Z>` ([sbc.md](sbc.md#mirroring))
    and `<MountPoints>`.
 3. `python3 tools/mwm_build.py art/<X>.blend --name <SubtypeId> --out <Project>/Content/Models/<…> --icon
    <Project>/Content/Textures/GUI/Icons/<SubtypeId>.dds` (`--icon-only` to iterate on the icon). On failure

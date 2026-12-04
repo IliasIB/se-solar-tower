@@ -144,11 +144,17 @@ showed them in F11 debug draw where its markers were, attached only there, and a
   it cannot switch mounting off; the wiki's workaround is one disabled zero-size mountpoint.
 - The game shrinks each rectangle by 0.001 cells on every side (`SetMountPoints`), so edges that only touch do
   not overlap.
-- **Build stages** can change mountpoints: a `<MountPointOverrides>` list inside a `<BuildProgressModels>`
-  `<Model>` replaces all mountpoints of each side it names; later stages start from the previous stage's set
-  (decompiled `InitMountPoints`; the wiki calls it unofficial).
-- `tools/mwm_build.py` writes the `<MountPoints>` (and `<Size>`) from rectangles in a `MountPoints` collection
-  ([procedures.md](procedures.md#build-a-model-on-linux)).
+- **Build stages** can change mountpoints: a `<MountPointOverrides>` list of `<MountPoint>`s inside a
+  `<BuildProgressModels>` `<Model>` replaces all mountpoints of each side it names; stage 1 starts from
+  `<MountPoints>`, each later stage from the previous stage's set (decompiled `InitMountPoints`; the wiki calls it
+  unofficial; vanilla uses none). A side is emptied with one `Enabled="false"` mountpoint: disabled ones are
+  skipped on both blocks when attaching (`MyCubeGrid`). The game checks the set of the stage a block is at: a newly
+  placed block at its starting integrity, a neighbour at its current build level (`MyCubeGrid.CheckConnectivity`,
+  `MyCubeBlockDefinition.GetBuildProgressModelMountPoints`); in creative, blocks are placed fully built. Verified
+  here in survival: a 1×1×2 block whose frame and middle stage had only Bottom (the other sides emptied that way)
+  attached only by its bottom while unfinished, and on its marked faces once welded.
+- `tools/mwm_build.py` writes the `<MountPoints>` (and `<Size>`) from rectangles in a `MountPoints` collection,
+  and the overrides from `MountPoints BS<n>` collections ([procedures.md](procedures.md#build-a-model-on-linux)).
 
 ### Airtightness
 
