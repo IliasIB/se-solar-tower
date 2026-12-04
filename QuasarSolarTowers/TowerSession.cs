@@ -12,7 +12,8 @@ namespace QuasarSolarTowers
 {
     // Knows every heliostat, receiver and tower base in the world. On the server it evaluates the heliostats
     // (staggered, each once per Config.HeliostatPeriod ticks) and runs the heat pools: every receiver and base on one
-    // grid share one pool. Clients only keep the lists; they read results from the blocks' synced values.
+    // grid share one pool. Clients read results from the blocks' synced values; wherever there is a screen (not on a
+    // dedicated server) it also moves the mirrors and sets the receivers' glow.
     [MySessionComponentDescriptor(MyUpdateOrder.AfterSimulation)]
     public class TowerSession : MySessionComponentBase
     {
@@ -26,6 +27,7 @@ namespace QuasarSolarTowers
         int nextPhase;
         int tick;
         bool isServer;
+        bool hasVisuals; // false on a dedicated server
 
         readonly Dictionary<long, HeatPool> pools = new Dictionary<long, HeatPool>();
         readonly List<HeatPool> spare = new List<HeatPool>();
@@ -40,6 +42,7 @@ namespace QuasarSolarTowers
                 for(int i = 0; i < buckets.Length; i++)
                     buckets[i] = new List<HeliostatLogic>();
                 isServer = MyAPIGateway.Session.IsServer;
+                hasVisuals = !MyAPIGateway.Utilities.IsDedicated;
             }
             catch(Exception e)
             {
@@ -102,10 +105,13 @@ namespace QuasarSolarTowers
                 throw new ModCrashedException(e, ModContext);
             }
 
+            tick++;
+
+            if(hasVisuals)
+                UpdateVisuals();
+
             if(!isServer)
                 return;
-
-            tick++;
 
             var bucket = buckets[tick % Config.HeliostatPeriod];
             if(bucket.Count > 0)
@@ -117,6 +123,35 @@ namespace QuasarSolarTowers
 
             if(tick % Config.PoolPeriod == 0)
                 UpdatePools(tick % Config.DisplayPeriod == 0);
+        }
+
+        // Mirror tracking and receiver glow, computed on each client from synced values and the sun direction.
+        void UpdateVisuals()
+        {
+            if(Heliostats.Count > 0)
+            {
+                int slot = tick % Config.AimPeriod;
+                Vector3D sun = Vector3D.Zero;
+                Vector3D camera = MyAPIGateway.Session.Camera?.WorldMatrix.Translation ?? Vector3D.Zero;
+                bool sunRead = false;
+                foreach(var h in Heliostats)
+                {
+                    if(h.Phase % Config.AimPeriod == slot)
+                    {
+                        if(!sunRead)
+                        {
+                            sun = MyVisualScriptLogicProvider.GetSunDirection();
+                            sunRead = true;
+                        }
+                        h.UpdateAim(sun, camera);
+                    }
+                    h.Animate();
+                }
+            }
+
+            if(tick % Config.GlowPeriod == 0)
+                foreach(var r in Receivers)
+                    r.UpdateGlow();
         }
 
         void UpdatePools(bool display)

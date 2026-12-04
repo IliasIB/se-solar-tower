@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.ModAPI;
@@ -89,6 +90,28 @@ namespace QuasarSolarTowers
                 syncIntake.Value = IntakeMW;
             syncAimed.Value = AimedCount;
             syncHasBase.Value = hasBase;
+        }
+
+        // ---- Glow, clients only (TowerSession.UpdateVisuals). Emissive4 follows intake / cap, eased so the 100-tick
+        // display updates do not step. Set again every update: a model change (build stage, damage) resets it.
+
+        float glow;
+
+        public void UpdateGlow()
+        {
+            float want = 0;
+            if(syncIntake != null && Block.IsWorking)
+                want = MathHelper.Clamp(syncIntake.Value / Config.ReceiverIntakeCapMW, 0, 1);
+            glow += (want - glow) * Config.GlowSmoothing;
+            if(Math.Abs(want - glow) < 0.002f)
+                glow = want;
+
+            Color c = glow < 0.5f
+                ? Color.Lerp(Config.GlowLow, Config.GlowMid, glow * 2)
+                : Color.Lerp(Config.GlowMid, Config.GlowHigh, glow * 2 - 1);
+            // A faint glow as soon as any heat arrives, so a single heliostat shows.
+            float intensity = glow > 0.001f ? 0.1f + 0.9f * glow : 0;
+            Block.SetEmissiveParts("Emissive4", glow > 0.001f ? c : Color.Black, intensity);
         }
 
         void Refresh()

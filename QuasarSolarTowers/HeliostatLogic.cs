@@ -4,6 +4,7 @@ using System.Text;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.ModAPI;
 using VRage.Game.Components;
+using VRage.Game.Entity;
 using VRage.Game.ModAPI;
 using VRage.Game.ModAPI.Network;
 using VRage.ModAPI;
@@ -189,6 +190,117 @@ namespace QuasarSolarTowers
             BoundingBoxD box = r.Block.WorldAABB.Inflate(0.5);
             return box.Contains(hit.Position) != ContainmentType.Disjoint;
         }
+
+        // ---- Mirror tracking, clients only (TowerSession.UpdateVisuals). Computed locally from the sun direction and
+        // the synced target, so it costs no network traffic. Recipe: kb/mod-scripting.md, "Aiming an azimuth/elevation
+        // mount".
+
+        MyEntitySubpart azimuthPart, mirrorPart;
+        Matrix azimuthStart, mirrorStart;
+        float az, el;                 // current angles
+        float wantAz, wantEl;         // angles to slew to
+        bool settled = true;
+        Vector3D localUp;             // away from gravity, in the block's axes; zero in space
+        bool upKnown;
+
+        // Picks the angles to slew to. Every Config.AimPeriod ticks, staggered.
+        public void UpdateAim(Vector3D sun, Vector3D camera)
+        {
+            if(!FindSubparts())
+                return;
+
+            Vector3D p = mirrorPart.WorldMatrix.Translation;
+            if(Vector3D.DistanceSquared(p, camera) > Config.AnimationRange * Config.AnimationRange)
+                return;
+
+            MatrixD toLocal = MatrixD.Transpose(Block.WorldMatrix);
+            if(!upKnown)
+            {
+                float interference;
+                Vector3 g = MyAPIGateway.Physics.CalculateNaturalGravityAt(p, out interference);
+                localUp = g.LengthSquared() > 0 ? Vector3D.TransformNormal(-Vector3D.Normalize(g), toLocal) : Vector3D.Zero;
+                upKnown = true; // a station does not move
+            }
+
+            Vector3D d = Vector3D.Up; // parked: mirror facing the block's Up
+            var status = syncStatus != null ? (HeliostatStatus)syncStatus.Value : HeliostatStatus.Starting;
+            var target = syncTargetId != null ? MyAPIGateway.Entities.GetEntityById(syncTargetId.Value) : null;
+            if(target != null && Block.IsWorking && (status == HeliostatStatus.Reflecting || status == HeliostatStatus.NoSun))
+            {
+                Vector3D localSun = Vector3D.TransformNormal(sun, toLocal);
+                bool sunUp = localUp == Vector3D.Zero || Vector3D.Dot(localSun, localUp) > 0;
+                if(sunUp)
+                {
+                    Vector3D toTarget = Vector3D.TransformNormal(Vector3D.Normalize(target.WorldAABB.Center - p), toLocal);
+                    Vector3D n = localSun + toTarget;
+                    if(n.LengthSquared() > 1e-6)
+                        d = Vector3D.Normalize(n);
+                }
+            }
+
+            float newAz = (float)Math.Atan2(-d.X, -d.Z);
+            float newEl = (float)-Math.Asin(MathHelper.Clamp(d.Y, -1, 1));
+            if(Math.Abs(d.Y) > 0.999) // straight up or down: azimuth is free, keep it
+                newAz = az;
+            if(Math.Abs(AngleDiff(newAz, wantAz)) > 1e-4f || Math.Abs(newEl - wantEl) > 1e-4f)
+            {
+                wantAz = newAz;
+                wantEl = newEl;
+                settled = false;
+            }
+        }
+
+        // Turns the mirror towards the wanted angles at a capped speed. Every tick; cheap when settled.
+        public void Animate()
+        {
+            if(settled)
+                return;
+            if(!FindSubparts())
+                return;
+
+            float dAz = AngleDiff(wantAz, az);
+            float dEl = wantEl - el;
+            az = WrapAngle(az + MathHelper.Clamp(dAz, -Config.SlewRadPerTick, Config.SlewRadPerTick));
+            el += MathHelper.Clamp(dEl, -Config.SlewRadPerTick, Config.SlewRadPerTick);
+            settled = Math.Abs(dAz) <= Config.SlewRadPerTick && Math.Abs(dEl) <= Config.SlewRadPerTick;
+            Apply();
+        }
+
+        void Apply()
+        {
+            Matrix m = Matrix.CreateRotationY(az) * azimuthStart;
+            azimuthPart.PositionComp.SetLocalMatrix(ref m);
+            m = Matrix.CreateRotationX(el) * mirrorStart;
+            mirrorPart.PositionComp.SetLocalMatrix(ref m);
+        }
+
+        // Subparts are recreated when the model changes (build stage, damage): look them up again, take their fresh
+        // start matrices, and put the mirror back where it was.
+        bool FindSubparts()
+        {
+            if(azimuthPart != null && !azimuthPart.Closed && mirrorPart != null && !mirrorPart.Closed)
+                return true;
+
+            azimuthPart = mirrorPart = null;
+            MyEntitySubpart a, m;
+            if(!Block.TryGetSubpart("Azimuth", out a) || !a.TryGetSubpart("Elevation", out m))
+                return false;
+            azimuthPart = a;
+            mirrorPart = m;
+            azimuthStart = a.PositionComp.LocalMatrixRef;
+            mirrorStart = m.PositionComp.LocalMatrixRef;
+            Apply();
+            return true;
+        }
+
+        static float WrapAngle(float a)
+        {
+            while(a > MathHelper.Pi) a -= MathHelper.TwoPi;
+            while(a < -MathHelper.Pi) a += MathHelper.TwoPi;
+            return a;
+        }
+
+        static float AngleDiff(float to, float from) { return WrapAngle(to - from); }
 
         void OnSyncChanged(MySync<int, SyncDirection.FromServer> s) { Refresh(); }
         void OnSyncChanged(MySync<float, SyncDirection.FromServer> s) { Refresh(); }

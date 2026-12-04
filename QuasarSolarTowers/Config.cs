@@ -1,5 +1,6 @@
 using System;
 using VRage.Utils;
+using VRageMath;
 
 namespace QuasarSolarTowers
 {
@@ -34,6 +35,16 @@ namespace QuasarSolarTowers
         public const int HeliostatPeriod = 100;         // each heliostat is evaluated once per this many ticks, staggered
         public const int PoolPeriod = 10;               // heat pools and turbine limits are updated this often
         public const int DisplayPeriod = 100;           // synced display values are refreshed this often
+
+        // Visuals (clients only; never run on a dedicated server)
+        public const int AimPeriod = 10;                // a heliostat's wanted mirror angles are recomputed this often, staggered
+        public const double AnimationRange = 2000;      // metres from the camera: farther heliostats are not moved
+        public const float SlewRadPerTick = 0.0087f;    // mirror turn speed: ≈30° per second
+        public const int GlowPeriod = 10;               // receiver glow is updated this often
+        public const float GlowSmoothing = 0.15f;       // share of the gap to the new glow closed per glow update
+        public static readonly Color GlowLow = new Color(255, 40, 0);    // receiver colour at a trickle of heat
+        public static readonly Color GlowMid = new Color(255, 120, 20);  // at half its intake cap
+        public static readonly Color GlowHigh = new Color(255, 235, 190); // at its intake cap
 
         // Raycasts
         public const double RayStartOffset = 4.5;       // metres from a heliostat's centre: outside its own 2x2x2 cells
