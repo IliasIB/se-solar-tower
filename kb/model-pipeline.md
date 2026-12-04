@@ -71,6 +71,7 @@ SEUT itself does not export on Linux as it is (B1).
 | MwmBuilder by hand: inputs, paths, scale, materials, LODs, build stages, dummies, subparts, sections | [model-pipeline/mwmbuilder.md](model-pipeline/mwmbuilder.md) |
 | Collision `.hkt`: collision FBX, FBXImporter, Havok filter manager, transforms | [model-pipeline/collision.md](model-pipeline/collision.md) |
 | Textures (`texconv`) and sounds (`xWMAEncode`) under Wine | [model-pipeline/textures-audio.md](model-pipeline/textures-audio.md) |
+| What makes a model look like vanilla: triangle budgets, LODs, bevels, pipe work, accents, decals and their atlases | [model-pipeline/detailing.md](model-pipeline/detailing.md) |
 
 ## Checking a model in game
 

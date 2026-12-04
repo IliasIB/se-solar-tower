@@ -14,6 +14,7 @@ that one file.
 | How do programmable block (ingame) scripts work, and their limits? | [pb-scripting.md](pb-scripting.md) |
 | Models, textures, sounds: formats and how they are referenced | [assets.md](assets.md) |
 | How do I get a 3D model from Blender into the game (and the Linux problem)? | [model-pipeline.md](model-pipeline.md) |
+| What makes a block model look like vanilla (detail, decals, triangle budget)? | [model-pipeline/detailing.md](model-pipeline/detailing.md) |
 | How do I test a mod, what needs a restart, where are the logs, what does this error mean? | [testing.md](testing.md) |
 | How do I publish or update a mod? Thumbnail rules, DLC rules, mod policy | [publishing.md](publishing.md) |
 | Step-by-step checklists: add a block, a script, a model; publish; carry KB changes to the framework | [procedures.md](procedures.md) |
