@@ -290,6 +290,16 @@ def check_target(t: Target, report: Report, game_content: Path | None, schema: P
         and not {"obj", "bin"} & set(p.relative_to(t.project).parts)
         for p in t.project.rglob("*.cs"))
 
+    # Script sources: what the game's compiler rejects but the MDK2 analyzer lets through
+    if t.project is not None and mdk_type(t.project) == "mod":
+        for p in sorted(t.project.rglob("*.cs")):
+            if {"obj", "bin"} & set(p.relative_to(t.project).parts):
+                continue
+            for n, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if line.lstrip().startswith("#pragma"):
+                    report.error(f"{p}:{n}", "#pragma is prohibited in mod scripts: the game refuses to compile "
+                                             "the mod (kb/mod-scripting.md)")
+
     # Layout
     if not (content / "Data").is_dir() and not has_code:
         report.error(content, "no Data/ folder: every mod needs one or it fails to load (LOADED ONLY n/6 PHASES)")

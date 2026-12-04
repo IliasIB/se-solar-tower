@@ -14,6 +14,9 @@ pages, and the comments in [THDigi's examples](https://github.com/THDigi/SE-ModS
   `.cs` files in the project and MDK2 places them there.
 - **C# language version 6.** MDK2's project templates set `<LangVersion>6</LangVersion>`; newer syntax (pattern
   matching, tuples, `out var`, local functions) will not compile in game. Target framework is .NET Framework 4.8.
+- **No `#pragma`.** The game's compiler refuses the whole mod with `The language element '#pragma warning' is
+  prohibited` (verified here in the game log, game version 01_211_019), and the MDK2 analyzer does not flag it on
+  `dotnet build`; `tools/check_mod.py` does. To silence CS0649 on `MySync` fields, initialise them to `null`.
 - **Every client and the server run the mod's scripts.** Check `MyAPIGateway.Session.IsServer`/`MyAPIGateway.Multiplayer`
   before doing authoritative work, and never trust data from clients.
 - **Compiler symbols:** `#if VERSION_205`-style conditions let one mod support several game versions
@@ -136,7 +139,7 @@ Verified here in game with a throwaway test mod (game version 01_211_019) unless
 | `CustomData` | yes | yes | terminal block | Player-visible; use `MyIni` for compatibility. `CustomDataChanged` does not fire for the player who edited it |
 | `MyModStorageComponent` (`Entity.Storage[guid]`) | yes | sent with the entity | any entity | Claim the GUID in an `.sbc` (`templates/sbc/ModStorageGuid.sbc`), or the game strips it. Shared with all mods on that entity |
 | `MyObjectBuilder_ModCustomComponent` via `Serialize`/`Deserialize` | yes | no | entity component | Stub on the wiki, untested there |
-| `MySync<T, SyncDirection>` fields | no | yes | block | Blittable types (bool, int, float, double, enum, Color, Vector3, MyFixedPoint); 64 per block **shared with the block's own**. Declare them as uninitialised fields of the game logic component: when a component is added to a block (`MySyncedBlock`, every terminal block), `MyEntityComponentBase.OnAddedToContainer` appends the component's sync fields to the block's (`SyncType.Append` → `SyncHelpers.Compose`, decompiled `VRage.Game.dll`/`VRage.dll`), so they exist from `UpdateOnceBeforeFrame` on. `ValueChanged` fires for local sets and received values. In game not verified |
+| `MySync<T, SyncDirection>` fields | no | yes | block | Blittable types (bool, int, float, double, enum, Color, Vector3, MyFixedPoint); 64 per block **shared with the block's own**. Declare them as fields of the game logic component (left unset or `= null`): when a component is added to a block (`MySyncedBlock`, every terminal block), `MyEntityComponentBase.OnAddedToContainer` appends the component's sync fields to the block's (`SyncType.Append` → `SyncHelpers.Compose`, decompiled `VRage.Game.dll`/`VRage.dll`), so they exist from `UpdateOnceBeforeFrame` on. `ValueChanged` fires for local sets and received values. In game not verified |
 | Packets: `MyAPIGateway.Multiplayer.RegisterSecureMessageHandler(channelId, …)` | no | yes | anything | Channel IDs are game-wide: pick a distinctive one. Register/unregister in a session component. Validate on the server |
 | `MyAPIGateway.Utilities.SetVariable/GetVariable` | world `Sandbox.sbc` | sent to joining clients | world | For server config that clients need early |
 | `Read/WriteFileIn{Global,Local,World}Storage` | files | no | machine or world | `Storage/` (global), `Storage/<id>.sbm_<ScriptFolder>/` (local), `<world>/Storage/…` (world, not copied by world backups). No subfolders. `ModLocation` and `GameContent` are read-only |
