@@ -158,7 +158,8 @@ namespace QuasarSolarTowers
             float output = OutputMW;
             sb.Append($"Stored heat: {heat:0.0} / {cap:0} MWh ({(cap > 0 ? heat / cap * 100 : 0):0} %)\n");
             sb.Append($"Heat in: {syncPoolIntake.Value:0.0} MW\n");
-            sb.Append($"Turbine: {output:0.00} / {Config.TurbineMaxMW:0} MW\n");
+            sb.Append($"Turbine output: {output:0.00} MW (what the grid draws)\n");
+            sb.Append($"Turbine available: {syncMaxOutput.Value:0.00} / {Config.TurbineMaxMW:0} MW\n");
             sb.Append($"Efficiency: {syncEfficiency.Value * 100:0} %");
             if(syncEfficiency.Value < Config.Conversion - 0.001f)
                 sb.Append(" (thin air or vacuum)");

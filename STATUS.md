@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 2 written, waiting for the in-game test)
+**Last updated:** 2026-12-04 (phase 2 works in single player)
 
 ## State
 
@@ -9,7 +9,7 @@
 | Projects | ◐ scaffolded | [MOD.md](MOD.md#projects) |
 | Design | ✅ decided with the user | [MOD.md](MOD.md#decisions) |
 | Content | ◐ four blocks with placeholder models, heat system in C# | `QuasarSolarTowers/`, `art/placeholders.py` |
-| Tested in game | ❌ | |
+| Tested in game | ◐ phase 2 in single player | |
 | Published | ❌ | [MOD.md](MOD.md#published) |
 
 ## Next
@@ -21,7 +21,7 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
    [kb/mod-scripting.md](kb/mod-scripting.md#recipes): sun direction, raycast to the sun, script-made power source
    on a `TerminalBlock` or `UpgradeModule`, nested subpart aiming (reflection hits the target), runtime emissive,
    line billboards, research group 27. Skipped by the user: switching a grid station/ship.
-2. **Working system with placeholder boxes** ◐ written, builds, checks pass; **not tested in game**. Heliostat,
+2. **Working system with placeholder boxes** ✅ in single player (multiplayer and vacuum not tested). Heliostat,
    base, segment, receiver; auto-linking, raycasts, cosine efficiency, falloff, intake cap, storage, turbine on
    demand, vacuum penalty; storage saved with the world; multiplayer through `MySync` fields; terminal detailed info.
 3. **Visuals**: client-side mirror tracking, receiver glow.
@@ -33,14 +33,14 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 
 ## Waiting on the user
 
-- In-game test of phase 2 (the steps are in the 2026-12-04 phase 2 log entry).
 
 ## Not verified yet
 
 - `OnIsStaticChanged` fires when a grid switches station/ship.
 - Multiplayer: what clients see of a script-made power source's output; `MySync` fields in game logic components
   (decompiled only); a dedicated server or a second player is needed.
-- Phase 2 in game: everything (models, linking, heat flow, turbine, saving, vacuum).
+- Phase 2: the turbine's output under a large load (only 0.02 MW drawn in the test); efficiency in true vacuum
+  (Mars gave 38 %, air density ≈0.9).
 
 ## Upstream
 
