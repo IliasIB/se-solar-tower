@@ -1,6 +1,6 @@
 # Status
 
-**Last updated:** 2026-12-04 (phase 3 written, not tested in game)
+**Last updated:** 2026-12-04 (phase 3 works in single player)
 
 ## State
 
@@ -9,7 +9,7 @@
 | Projects | ◐ scaffolded | [MOD.md](MOD.md#projects) |
 | Design | ✅ decided with the user | [MOD.md](MOD.md#decisions) |
 | Content | ◐ four blocks with placeholder models, heat system in C# | `QuasarSolarTowers/`, `art/placeholders.py` |
-| Tested in game | ◐ phase 2 in single player | |
+| Tested in game | ◐ phases 2 and 3 in single player | |
 | Published | ❌ | [MOD.md](MOD.md#published) |
 
 ## Next
@@ -24,7 +24,7 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 2. **Working system with placeholder boxes** ✅ in single player (multiplayer and vacuum not tested). Heliostat,
    base, segment, receiver; auto-linking, raycasts, cosine efficiency, falloff, intake cap, storage, turbine on
    demand, vacuum penalty; storage saved with the world; multiplayer through `MySync` fields; terminal detailed info.
-3. **Visuals** ◐ written, not tested in game: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
+3. **Visuals** ✅ in single player: client-side mirror tracking (slews ≈30°/s, parks face-up when off,
    without a receiver or with the sun below the horizon), receiver glow on `Emissive4` from intake / cap.
 4. **Real models** in order heliostat, receiver, segment, base: LODs, build stages, collision, icons; the user reviews
    renders.
@@ -37,8 +37,6 @@ The plan, by phase. Phase 1 comes first because it holds the risks that could si
 
 ## Not verified yet
 
-- Phase 3 in game: mirrors aim the reflection at the receiver, parking, glow colours and smoothing, glow kept
-  after damage or rebuild.
 
 - `OnIsStaticChanged` fires when a grid switches station/ship.
 - Multiplayer: what clients see of a script-made power source's output; `MySync` fields in game logic components
