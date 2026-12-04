@@ -110,6 +110,13 @@ Details that bite:
   production block. To remove one, open the tag and add `<Enabled>false</Enabled>`. Adding a new *class* to an
   existing block needs a full block override or a script
   ([wiki: BlueprintClasses](https://spaceengineers.wiki.gg/wiki/Modding/Tutorials/SBC/BlueprintClasses)).
+- **Progression (research)** has two files. `ResearchGroups.sbc` defines numbered groups of blocks
+  (`<ResearchGroup>` with `<Id Type="MyObjectBuilder_ResearchGroupDefinition" Subtype="27" />` and `<Members>` of
+  `<BlockId Type=… Subtype=… />`). `ResearchBlocks.sbc` says which groups unlock a block (`<ResearchBlock>` with the
+  block's `<Id>` and `<UnlockedByGroups><GroupSubtype>27</GroupSubtype></UnlockedByGroups>`). To gate a mod block
+  behind vanilla blocks, point it at an existing vanilla group: group 27 holds every solar panel and wind turbine,
+  DLC variants included (read from the game's `Content/Data`, game build 26815036). Not verified: that a mod's
+  `ResearchBlocks` entries add to vanilla's instead of replacing them, and that building any one member unlocks.
 - **Blueprint item references** use the item's `<Id>` TypeId/SubtypeId; hand-item definitions are not physical items.
 - **DLC assets** in a definition need `<DLC>Name</DLC>` (more than one allowed) ([publishing.md](publishing.md#dlc-content)).
 
